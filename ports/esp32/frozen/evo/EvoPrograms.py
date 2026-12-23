@@ -1,23 +1,51 @@
-"""What the program menu and Bluetooth downloads share, so that a download can
-show up in the menu without restarting the board."""
+"""What the program menu and Bluetooth downloads share, so that a downloaded
+program can be run without restarting the board."""
 
+import os
 import sys
 
+_RUN_NEXT = "/.evo_run_next"
+
+pending = None  # the downloaded program that the menu has to run next
 menu_active = False  # a menu that stays running is up
 downloads = 0  # goes up with every finished download; the menu watches it
 _running = False  # a program started by the menu is running
 _interrupted = False
 
 
-def downloaded():
-    """Called after a download. Stops the running program, if any."""
-    global downloads, _interrupted
+def downloaded(name):
+    """Called when program ``name`` has arrived complete. Stops the running
+    program, if any, and leaves the new one for the menu to run."""
+    global downloads, pending, _interrupted
+    pending = name
     downloads += 1
     if _running:
         import _evo
 
         _interrupted = True
         _evo.interrupt_program()
+
+
+def take_pending():
+    global pending
+    name, pending = pending, None
+    return name
+
+
+def run_after_restart(root, name):
+    """For a download while the menu is stopped: the restarted menu runs it."""
+    with open(root + _RUN_NEXT, "w") as f:
+        f.write(name)
+
+
+def take_run_after_restart(root):
+    try:
+        with open(root + _RUN_NEXT) as f:
+            name = f.read()
+        os.remove(root + _RUN_NEXT)  # first, so a crashing program cannot loop
+    except OSError:
+        return None
+    return name
 
 
 def take_interrupt():
@@ -40,6 +68,8 @@ def run(path, root):
             code = f.read()
         _running = True
         try:
+            if pending is not None:
+                return False  # a newer download arrived just before the start
             exec(code, {"__name__": "__main__", "__file__": path})
         finally:
             _running = False

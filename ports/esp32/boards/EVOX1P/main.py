@@ -1,4 +1,5 @@
 import os
+import sys
 import time
 from machine import Pin
 
@@ -37,7 +38,7 @@ PROJECT_ROOT = "/programs"
 DOWNLOAD_ORDER_FILE = ".evo_download_order"
 BLE_SETTING_ITEM = "__ble_setting__"
 # On the EvoX1EV2 a download does not restart the board: the menu stays up,
-# stops a running program and shows the new one.
+# stops a running program and runs the new one.
 STAYS_CONNECTED = globals().get("KEEP_CONNECTED", False)
 
 
@@ -63,16 +64,34 @@ def get_header():
         return "{} Battery?".format(name)
 
 
-def button_pressed(btn):
+def button_down(btn):
     if btn.value() == 0:
         time.sleep(0.05)
         return btn.value() == 0
     return False
 
 
+# The buttons already down at the last look, for the menu that stays connected.
+# It must never wait for a release: a button stuck down would stop the menu.
+held = set()
+
+
+def button_pressed(btn):
+    down = button_down(btn)
+    if not STAYS_CONNECTED:
+        return down
+    new = down and btn not in held
+    if down:
+        held.add(btn)
+    else:
+        held.discard(btn)
+    return new
+
+
 def wait_button_release(btn):
-    while btn.value() == 0:
-        time.sleep(0.05)
+    if not STAYS_CONNECTED:
+        while btn.value() == 0:
+            time.sleep(0.05)
 
 
 def is_dir(path):
@@ -274,8 +293,15 @@ def run_project(project_name):
     return True
 
 
+def note_held_buttons():
+    if STAYS_CONNECTED:
+        for btn in (left_btn, right_btn, select_btn):
+            button_pressed(btn)
+
+
 def wait_for_select(seen):
     """Waits for the centre button, or for a download newer than ``seen``."""
+    note_held_buttons()
     while not button_pressed(select_btn) and EvoPrograms.downloads == seen:
         time.sleep(0.05)
     wait_button_release(select_btn)
@@ -292,16 +318,29 @@ def main():
     selected = 0
     seen = EvoPrograms.downloads
     display_menu(items, selected)
-    EvoPrograms.menu_active = STAYS_CONNECTED
+    note_held_buttons()
+    if STAYS_CONNECTED:
+        EvoPrograms.menu_active = True
+        # A download that came in while the menu was stopped.
+        name = EvoPrograms.take_run_after_restart(PROJECT_ROOT)
+        if name:
+            EvoPrograms.downloaded(name)
 
     while True:
         try:
             if EvoPrograms.downloads != seen:
-                # The newest download is at the top, ready to run.
+                # Run the new download, and leave it selected afterwards.
                 seen = EvoPrograms.downloads
                 items = get_menu_items()
-                selected = 0
+                name = EvoPrograms.take_pending()
+                selected = items.index(name) if name in items else 0
                 display_menu(items, selected)
+                if name in items:
+                    run_project(name)
+                    if EvoPrograms.downloads == seen:
+                        items = get_menu_items()
+                        selected = items.index(name) if name in items else 0
+                        display_menu(items, selected)
 
             if button_pressed(left_btn):
                 selected -= 1
@@ -342,10 +381,27 @@ def main():
             # A download can arrive just as a program ends.
             if not EvoPrograms.take_interrupt():
                 raise
+        except Exception as e:
+            if not STAYS_CONNECTED:
+                raise
+            # Say what happened and carry on, rather than freeze on the last page.
+            sys.print_exception(e)
+            display_error(e)
+            time.sleep(2)
+            items = get_menu_items()
+            selected = 0
+            display_menu(items, selected)
 
 
 try:
     main()
+except KeyboardInterrupt:
+    if STAYS_CONNECTED:
+        # Ctrl-C from a program on the computer. Otherwise the screen would
+        # keep showing a menu that no longer answers.
+        show_line("Menu stopped by USB", 0, True, False)
+        show_line("Press reset", 2, False, True)
+    raise
 finally:
     # Back at the prompt, a download has to restart the board again.
     EvoPrograms.menu_active = False
