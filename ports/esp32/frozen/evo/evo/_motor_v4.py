@@ -254,6 +254,8 @@ class EvoMotorPair:
         self._imu = imu
         self._gyro_timer = None
         self._group = None
+        self._plain = None  # used by moveDegrees() and moveTime() without set_robot()
+        self._wheel = _WHEEL
         self._distance = 0.0
         self._angle = 0.0
         self._speed = 330.0
@@ -273,14 +275,17 @@ class EvoMotorPair:
             and -0.2 <= trim <= 0.2
         ):
             raise ValueError("wheel diameter, axle track or trim out of range")
-        if self._group is not None:
-            self._group.close()
+        for group in (self._group, self._plain):
+            if group is not None:
+                group.close()
+        self._plain = None
         left, right = self.left_motor, self.right_motor
         self._group = _evo_v4.Group((left._config, right._config))
         if left._profile is not None:
             self._group.set_profile(*left._profile)
         self._group.set_robot(wheel_diameter / left._gear, axle_track, trim)
         self._group.begin()
+        self._wheel = wheel_diameter / left._gear
         self._track = float(axle_track)
         self._mm_per_deg = math.radians(axle_track / 2)
         if self._turn_speed is None:
@@ -467,3 +472,84 @@ class EvoMotorPair:
     def movePower(self, left_power, right_power):
         self.left_motor.run(left_power)
         self.right_motor.run(right_power)
+
+    def _pace(self, left_speed, right_speed):
+        """For moveDegrees() and moveTime(), which do not need the robot's size.
+        Returns the group, mm per motor degree and the two motor speeds, limited."""
+        left, right = self.left_motor, self.right_motor
+        group = self._group
+        if group is None:
+            if self._plain is None:
+                plain = _evo_v4.Group((left._config, right._config))
+                if left._profile is not None:
+                    plain.set_profile(*left._profile)
+                plain.set_robot(_WHEEL, _WHEEL, 0)
+                plain.begin()
+                self._plain = plain
+            group = self._plain
+        speeds = []
+        for motor, speed in ((left, left_speed), (right, right_speed)):
+            most = motor._max_speed * motor._gear
+            speeds.append(clamp(speed, -most, most))
+        return group, math.pi * self._wheel / 360, speeds[0], speeds[1]
+
+    def moveDegrees(self, left_speed, right_speed, degrees, stopBehavior=Stop.BRAKE):
+        """Turns the motors by ``degrees``, the average of the two, at speeds in deg/s.
+        The signs of the speeds give the directions."""
+        group, k, left, right = self._pace(left_speed, right_speed)
+        moving = (left != 0) + (right != 0)
+        if not moving or not degrees:
+            group.halt(stopBehavior)
+            return
+        scale = abs(degrees) * moving / (abs(left) + abs(right)) * k
+        c, h = (left + right) / 2 * scale, (left - right) / 2 * scale
+        # The group paces the longer of c and h. The faster wheel runs at its own speed.
+        longest, fastest = max(abs(c), abs(h)), max(abs(left), abs(right))
+        rate = longest / (fastest * scale) * k
+        accel = self.left_motor._accel
+        gear = self.left_motor._gear
+        group.move(
+            c,
+            h,
+            fastest * rate,
+            accel[0] * gear * rate,
+            accel[1] * gear * rate,
+            stopBehavior,
+        )
+        _finish(group, True)
+
+    runDegrees = moveDegrees
+
+    def moveTime(self, left_speed, right_speed, time_ms, slowdown_ms=200, stopBehavior=Stop.BRAKE):
+        """Runs the motors at speeds in deg/s for ``time_ms``, slowing down at the end."""
+        if time_ms < 0:
+            raise ValueError("time must be >= 0")
+        group, k, left, right = self._pace(left_speed, right_speed)
+        c, h = (left + right) / 2 * k, (left - right) / 2 * k
+        slowdown_ms = clamp(slowdown_ms, 0, time_ms)
+        accel = self.left_motor._accel[0] * self.left_motor._gear * k
+
+        def drive(c, h, accel_c, accel_h):
+            group.drive(c, h, abs(c), accel, accel_c, abs(h), accel, accel_h)
+
+        try:
+            if c or h:
+                drive(c, h, accel, accel)
+            _wait(time_ms - slowdown_ms)
+            if slowdown_ms and (c or h):
+                seconds = slowdown_ms / 1000
+                group.drive(
+                    0,
+                    0,
+                    abs(c),
+                    accel,
+                    abs(c) / seconds or accel,
+                    abs(h),
+                    accel,
+                    abs(h) / seconds or accel,
+                )
+            _wait(slowdown_ms)
+        except BaseException:
+            group.halt(Stop.COAST)
+            raise
+        group.halt(stopBehavior)
