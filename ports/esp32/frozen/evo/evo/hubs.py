@@ -12,7 +12,8 @@ from .tools import wait
 class _Light:
     """The NeoPixels on the board, numbered from 1 along the chain.
 
-    blink() and animate() run in the background on Timer(1).
+    blink() and animate() run in the background on Timer(1). On the EvoX1EV2,
+    1 is bottom left, 2 top left, 3 top right and 4 bottom right.
     """
 
     def __init__(self):
@@ -157,6 +158,23 @@ class _Screen:
 
     def draw_text(self, x, y, text):
         self._display().writeToDisplay(text, x, y, False, True)
+
+    # The screen is 128 by 64 pixels, with (0, 0) at the top left.
+
+    def draw_pixel(self, x, y):
+        self._display().drawPixel(x, y, False, True)
+
+    def draw_line(self, x1, y1, x2, y2):
+        self._display().drawLine(x1, y1, x2, y2, False, True)
+
+    def draw_box(self, x1, y1, x2, y2, fill=False):
+        """The rectangle with these two opposite corners."""
+        self._display().drawRect(
+            min(x1, x2), min(y1, y2), abs(x2 - x1) + 1, abs(y2 - y1) + 1, fill, False, True
+        )
+
+    def draw_circle(self, x, y, r, fill=False):
+        self._display().drawCircle(x, y, r, fill, False, True)
 
 
 # One for every EvoHub, so that a new one can end a running pattern.

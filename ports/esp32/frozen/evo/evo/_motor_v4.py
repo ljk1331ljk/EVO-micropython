@@ -258,6 +258,7 @@ class EvoMotorPair:
         self._wheel = _WHEEL
         self._distance = 0.0
         self._angle = 0.0
+        self._then = Stop.BRAKE  # what moveDegrees() and moveTime() do at the end
         self._speed = 330.0
         self._accel = (400.0, 300.0)
         self._turn_speed = None
@@ -385,23 +386,37 @@ class EvoMotorPair:
         s, t = self._straight_limits(), self._turn_limits()
         group.drive(speed, turn_rate * self._mm_per_deg, s[0], s[1], s[2], t[0], t[1], t[2])
 
-    def stop(self):
-        self._ready().halt(Stop.COAST)
+    def stop(self, then=Stop.COAST):
+        """These also work without set_robot()."""
+        if self._group is None:
+            self.left_motor._group.halt(then)
+            self.right_motor._group.halt(then)
+        else:
+            self._group.halt(then)
 
     def coast(self):
         self.stop()
 
     def brake(self):
-        self._ready().halt(Stop.BRAKE)
+        self.stop(Stop.BRAKE)
 
     def hold(self):
-        self._ready().halt(Stop.HOLD)
+        self.stop(Stop.HOLD)
 
     def done(self):
-        return self._ready().done()
+        if self._group is None:
+            return self.left_motor.done() and self.right_motor.done()
+        return self._group.done()
 
     def stalled(self):
-        return self._ready().stalled()
+        if self._group is None:
+            return self.left_motor.stalled() or self.right_motor.stalled()
+        return self._group.stalled()
+
+    def resetAngle(self):
+        """Sets both motor angles to 0, as on the older EvoMotorPair."""
+        self.left_motor.reset_angle(0)
+        self.right_motor.reset_angle(0)
 
     def state(self):
         """(distance, speed, angle, turn_rate)."""
@@ -493,9 +508,19 @@ class EvoMotorPair:
             speeds.append(clamp(speed, -most, most))
         return group, math.pi * self._wheel / 360, speeds[0], speeds[1]
 
-    def moveDegrees(self, left_speed, right_speed, degrees, stopBehavior=Stop.BRAKE):
+    def setStopBehaviour(self, behaviour):
+        """What moveDegrees() and moveTime() do at the end, when not said."""
+        if behaviour not in (Stop.COAST, Stop.BRAKE, Stop.HOLD):
+            raise ValueError("invalid stop behaviour")
+        self._then = behaviour
+
+    setStopBehavior = setStopBehaviour
+
+    def moveDegrees(self, left_speed, right_speed, degrees, stopBehavior=None):
         """Turns the motors by ``degrees``, the average of the two, at speeds in deg/s.
         The signs of the speeds give the directions."""
+        if stopBehavior is None:
+            stopBehavior = self._then
         group, k, left, right = self._pace(left_speed, right_speed)
         moving = (left != 0) + (right != 0)
         if not moving or not degrees:
@@ -520,10 +545,12 @@ class EvoMotorPair:
 
     runDegrees = moveDegrees
 
-    def moveTime(self, left_speed, right_speed, time_ms, slowdown_ms=200, stopBehavior=Stop.BRAKE):
+    def moveTime(self, left_speed, right_speed, time_ms, slowdown_ms=200, stopBehavior=None):
         """Runs the motors at speeds in deg/s for ``time_ms``, slowing down at the end."""
         if time_ms < 0:
             raise ValueError("time must be >= 0")
+        if stopBehavior is None:
+            stopBehavior = self._then
         group, k, left, right = self._pace(left_speed, right_speed)
         c, h = (left + right) / 2 * k, (left - right) / 2 * k
         slowdown_ms = clamp(slowdown_ms, 0, time_ms)
