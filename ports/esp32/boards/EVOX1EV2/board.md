@@ -22,3 +22,10 @@ programmed, or cannot start either of its two copies, needs an SWD probe.
 With an OLED connected, it starts with the same program menu as the EVOX1P: the
 left and right buttons choose a program in `/programs` and the centre button
 runs it. Ctrl-C leaves the menu. A `main.py` in the root folder does not run.
+
+Programs are stored as `/programs/<name>/main.py`, with any modules they import
+beside it. A Bluetooth download does not restart the board: the connection stays
+up, a running program is stopped (`KeyboardInterrupt`), the motors are stopped
+and the new program is selected in the menu. Timers or pins that a program set up
+itself can linger until the reset button is pressed, and a program that uses a
+Bluetooth gamepad cannot receive downloads while it runs.
