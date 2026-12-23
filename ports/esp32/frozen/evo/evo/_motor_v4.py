@@ -338,8 +338,8 @@ class EvoMotorPair:
         if length > 0:
             limits = [
                 min(
-                    straight[i] * length / abs(c) if c else math.inf,
-                    turn[i] * length / abs(h) if h else math.inf,
+                    straight[i] * length / abs(c) if c else 1e30,
+                    turn[i] * length / abs(h) if h else 1e30,
                 )
                 for i in range(3)
             ]
