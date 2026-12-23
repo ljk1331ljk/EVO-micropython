@@ -8,6 +8,7 @@ class Servo:
 
     def __init__(self, port, *args, **kwargs):
         from EvoServo import EvoServo
+
         self._servo = EvoServo(port, *args, **kwargs)
 
     def angle(self, angle=None):
@@ -25,10 +26,18 @@ class ColorSensor:
 
     def __init__(self, port, *args, **kwargs):
         from EvoColorSensor import EvoColorSensor
+
         self._sensor = EvoColorSensor(port, *args, **kwargs)
         self._black, self._white = 0, 255
-        self._colors = (Color.RED, Color.YELLOW, Color.GREEN, Color.BLUE, Color.WHITE,
-                        Color.BLACK, Color.NONE)
+        self._colors = (
+            Color.RED,
+            Color.YELLOW,
+            Color.GREEN,
+            Color.BLUE,
+            Color.WHITE,
+            Color.BLACK,
+            Color.NONE,
+        )
 
     def hsv(self):
         h, s, v = self._sensor.getHSV()
@@ -77,6 +86,7 @@ class UltrasonicSensor:
 
     def __init__(self, port, *args, **kwargs):
         from EvoTOF import EvoTOF
+
         self._sensor = EvoTOF(port, *args, **kwargs)
 
     def distance(self):
@@ -92,6 +102,7 @@ class LineSensor:
 
     def __init__(self, port, *args, **kwargs):
         from EvoLineLeader import EvoLineLeader
+
         self._sensor = EvoLineLeader(port, *args, **kwargs)
 
     def read(self, index):
@@ -107,6 +118,7 @@ class IMU:
 
     def __init__(self, port):
         from EvoIMU import EvoIMU
+
         self.device = None
         for address in (0x28, 0x29):
             try:
@@ -145,6 +157,7 @@ class IMU:
 
     def _vector(self, register, scale):
         import ustruct
+
         self.device._select()
         data = self.device.i2c.readfrom_mem(self.device.channel, self.device.address, register, 6)
         return tuple(v / scale for v in ustruct.unpack("<hhh", data))

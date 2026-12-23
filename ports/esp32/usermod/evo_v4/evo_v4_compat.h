@@ -22,9 +22,15 @@
 #define constrain(x, low, high) ((x) < (low) ? (low) : ((x) > (high) ? (high) : (x)))
 using std::min;
 
-static inline uint32_t micros() { return (uint32_t)esp_timer_get_time(); }
-static inline uint32_t millis() { return (uint32_t)(esp_timer_get_time() / 1000); }
-static inline void delay(uint32_t ms) { vTaskDelay(pdMS_TO_TICKS(ms) ? pdMS_TO_TICKS(ms) : 1); }
+static inline uint32_t micros() {
+    return (uint32_t)esp_timer_get_time();
+}
+static inline uint32_t millis() {
+    return (uint32_t)(esp_timer_get_time() / 1000);
+}
+static inline void delay(uint32_t ms) {
+    vTaskDelay(pdMS_TO_TICKS(ms) ? pdMS_TO_TICKS(ms) : 1);
+}
 
 // Same values as the motor types of _evo.
 enum { EVOMotor300 = 9, EVOMotor100 = 10, EVOMotor200 = 11, EVOMotor250 = 12 };
@@ -37,6 +43,9 @@ struct EvoMotor
     int _remotePort = 0;
     bool _motorFlip = false, _remoteEncoderFlip = false;
     int _motorType = 0, _countPerRevolution = 0;
-    int getCountPerRevolution() const { return _countPerRevolution; }
-    void pauseMotorTask() {}
+    int getCountPerRevolution() const {
+        return _countPerRevolution;
+    }
+    void pauseMotorTask() {
+    }
 };

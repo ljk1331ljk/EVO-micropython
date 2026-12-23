@@ -33,10 +33,12 @@ def _finish(group, wait):
 class EvoMotor:
     """A motor on M1 to M6. Angles in degrees, speeds in deg/s."""
 
-    def __init__(self, port, positive_direction=None, gears=None, type=None, flip=False,
-                 profile=None):
+    def __init__(
+        self, port, positive_direction=None, gears=None, type=None, flip=False, profile=None
+    ):
         self._gear, self._type, flip = motor_args(
-            positive_direction, gears, type, flip, _evo.EVOMotor300)
+            positive_direction, gears, type, flip, _evo.EVOMotor300
+        )
         if not 1 <= port <= 6:
             raise ValueError("motor port must be M1 to M6")
         # The motor controller's idea of forward. EVOMotor200 is wired the other way round,
@@ -150,7 +152,9 @@ class EvoMotor:
         """Keeps turning at this speed until the next command (Pybricks run())."""
         limits = self._limits(speed)
         most = clamp(speed, -self._max_speed, self._max_speed) * self._mm_per_deg
-        self._group.drive(most, 0, limits[0], limits[1], limits[2], limits[0], limits[1], limits[2])
+        self._group.drive(
+            most, 0, limits[0], limits[1], limits[2], limits[0], limits[1], limits[2]
+        )
 
     def run_time(self, speed, time, then=Stop.HOLD, wait=True):
         """Runs for ``time`` ms. Keeps pushing if the motor is blocked."""
@@ -174,15 +178,17 @@ class EvoMotor:
         """Runs until blocked and returns the angle there."""
         limits = self._limits(speed)
         most = clamp(speed, -self._max_speed, self._max_speed) * self._mm_per_deg
-        self._group.drive_until_stalled(most, limits[0], limits[1], limits[2], then,
-                                        int(clamp(duty_limit, 0, 100) * 40))
+        self._group.drive_until_stalled(
+            most, limits[0], limits[1], limits[2], then, int(clamp(duty_limit, 0, 100) * 40)
+        )
         _finish(self._group, True)
         return self.angle()
 
     def track_target(self, target_angle):
         """Follows an angle that you keep changing, without smooth acceleration."""
-        self._group.track((target_angle - self._offset) * self._mm_per_deg,
-                          self._max_speed * self._mm_per_deg)
+        self._group.track(
+            (target_angle - self._offset) * self._mm_per_deg, self._max_speed * self._mm_per_deg
+        )
 
     # ---- names of the older EvoMotor
 
@@ -234,8 +240,9 @@ class EvoMotor:
 class EvoMotorPair:
     """Two motors that drive a robot. mm, mm/s and degrees; forward and clockwise are positive."""
 
-    def __init__(self, left_motor, right_motor, wheel_diameter=None, axle_track=None, trim=0,
-                 imu=None):
+    def __init__(
+        self, left_motor, right_motor, wheel_diameter=None, axle_track=None, trim=0, imu=None
+    ):
         if wheel_diameter is not None and not isinstance(wheel_diameter, (int, float)):
             wheel_diameter, imu = None, wheel_diameter  # older EvoMotorPair(m1, m2, imu)
         if left_motor.port == right_motor.port:
@@ -259,8 +266,12 @@ class EvoMotorPair:
     def set_robot(self, wheel_diameter, axle_track, trim=0):
         """Wheel diameter and distance between the wheels in mm. Raise trim if the robot
         drifts right going forward."""
-        if not (10 <= wheel_diameter <= 500 and axle_track is not None
-                and 20 <= axle_track <= 2000 and -0.2 <= trim <= 0.2):
+        if not (
+            10 <= wheel_diameter <= 500
+            and axle_track is not None
+            and 20 <= axle_track <= 2000
+            and -0.2 <= trim <= 0.2
+        ):
             raise ValueError("wheel diameter, axle track or trim out of range")
         if self._group is not None:
             self._group.close()
@@ -280,11 +291,20 @@ class EvoMotorPair:
             raise RuntimeError("set the wheel diameter and axle track first: set_robot()")
         return self._group
 
-    def settings(self, straight_speed=None, straight_acceleration=None, turn_rate=None,
-                 turn_acceleration=None):
+    def settings(
+        self,
+        straight_speed=None,
+        straight_acceleration=None,
+        turn_rate=None,
+        turn_acceleration=None,
+    ):
         """Speeds in mm/s and deg/s. With no turn values, turns follow at 60 % of the wheel speed."""
-        if straight_speed is None and straight_acceleration is None and turn_rate is None \
-                and turn_acceleration is None:
+        if (
+            straight_speed is None
+            and straight_acceleration is None
+            and turn_rate is None
+            and turn_acceleration is None
+        ):
             return self._speed, self._accel, self._turn_speed, self._turn_accel
         self._ready()
         share = 0.6 / self._mm_per_deg
@@ -316,8 +336,13 @@ class EvoMotorPair:
         straight, turn = self._straight_limits(), self._turn_limits()
         limits = straight
         if length > 0:
-            limits = [min(straight[i] * length / abs(c) if c else math.inf,
-                          turn[i] * length / abs(h) if h else math.inf) for i in range(3)]
+            limits = [
+                min(
+                    straight[i] * length / abs(c) if c else math.inf,
+                    turn[i] * length / abs(h) if h else math.inf,
+                )
+                for i in range(3)
+            ]
         group.move(c, h, limits[0], limits[1], limits[2], then)
         _finish(group, wait)
 
@@ -342,8 +367,9 @@ class EvoMotorPair:
         if angle is None:
             angle = math.degrees(distance / abs(radius))
         side = -angle if radius < 0 else angle
-        self._path(math.radians(abs(radius) * angle), math.radians(side) * self._track / 2,
-                   then, wait)
+        self._path(
+            math.radians(abs(radius) * angle), math.radians(side) * self._track / 2, then, wait
+        )
 
     def arc_distance(self, radius, distance, then=Stop.HOLD, wait=True):
         self.arc(radius, distance=distance, then=then, wait=wait)
@@ -377,8 +403,12 @@ class EvoMotorPair:
         group = self._ready()
         c, h = group.position()
         speed, turn = group.velocity()
-        return (c + self._distance, speed, h / self._mm_per_deg + self._angle,
-                turn / self._mm_per_deg)
+        return (
+            c + self._distance,
+            speed,
+            h / self._mm_per_deg + self._angle,
+            turn / self._mm_per_deg,
+        )
 
     def distance(self):
         return self.state()[0]
@@ -405,6 +435,7 @@ class EvoMotorPair:
         if self._imu is None:
             raise RuntimeError("set the gyro first: use_gyro(imu)")
         from machine import Timer
+
         self._stop_gyro_timer()
         imu = self._imu
 

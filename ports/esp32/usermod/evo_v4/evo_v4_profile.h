@@ -14,14 +14,13 @@ struct EvoMotorProfile
 };
 
 // Measured on the 10 V motor supply. To add a motor type, add a case here.
-inline bool evoMotorProfile(int type, EvoMotorProfile &profile)
-{
+inline bool evoMotorProfile(int type, EvoMotorProfile &profile) {
     switch (type)
     {
-    case EVOMotor300:
-        profile = {220.0f, 15.8f, 1.25f};
-        return true;
-    default:
-        return false;
+        case EVOMotor300:
+            profile = {220.0f, 15.8f, 1.25f};
+            return true;
+        default:
+            return false;
     }
 }

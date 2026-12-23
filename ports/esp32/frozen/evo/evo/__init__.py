@@ -28,12 +28,16 @@ if _evo_v4 is None:
     from ._motor_classic import EvoMotor, EvoMotorPair
 
     def EvoMecanum(front_left, front_right, rear_left, rear_right):
-        return _evo.EvoMecanum(front_left.native(), front_right.native(),
-                               rear_left.native(), rear_right.native())
+        return _evo.EvoMecanum(
+            front_left.native(), front_right.native(), rear_left.native(), rear_right.native()
+        )
 
     def EvoLineTrace(robot, left_sensor, right_sensor):
-        return _evo.EvoLineTrace(robot.native(), getattr(left_sensor, "_sensor", left_sensor),
-                                 getattr(right_sensor, "_sensor", right_sensor))
+        return _evo.EvoLineTrace(
+            robot.native(),
+            getattr(left_sensor, "_sensor", left_sensor),
+            getattr(right_sensor, "_sensor", right_sensor),
+        )
 else:
     from ._motor_v4 import EvoMotor, EvoMotorPair
 
@@ -43,7 +47,26 @@ else:
     def EvoLineTrace(*args):
         raise NotImplementedError("EvoLineTrace is not available on this board yet")
 
+
 __all__ = tuple(name for name in dir(_evo) if not name.startswith("_")) + (
-    "M5", "M6", "EvoMotor", "EvoMotorPair", "EvoMecanum", "EvoLineTrace", "EvoHub", "Servo",
-    "ColorSensor", "UltrasonicSensor", "LineSensor", "IMU", "Axis", "Button", "Color",
-    "Direction", "Port", "Stop", "StopWatch", "wait")
+    "M5",
+    "M6",
+    "EvoMotor",
+    "EvoMotorPair",
+    "EvoMecanum",
+    "EvoLineTrace",
+    "EvoHub",
+    "Servo",
+    "ColorSensor",
+    "UltrasonicSensor",
+    "LineSensor",
+    "IMU",
+    "Axis",
+    "Button",
+    "Color",
+    "Direction",
+    "Port",
+    "Stop",
+    "StopWatch",
+    "wait",
+)

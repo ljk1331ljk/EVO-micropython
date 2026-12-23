@@ -29,7 +29,9 @@ struct EvoSCurve
     float dist = 0, v = 1, up = 0, down = 0, cruise = 0;
     static EvoSCurve overDistance(float distance, float topSpeed, float accel, float decel);
     static EvoSCurve overTime(float seconds, float topSpeed, float accel, float decel);
-    float total() const { return up + cruise + down; }
+    float total() const {
+        return up + cruise + down;
+    }
     void at(float t, float &x, float &speed, float &accel) const;
 
 private:
@@ -61,21 +63,33 @@ public:
         float speed, accel, decel;
     };
 
-    EvoMotionGroup(EvoMotor *first, EvoMotor *second) { _wheels[0].motor = first; _wheels[1].motor = second; _count = second ? 2 : 1; }
+    EvoMotionGroup(EvoMotor * first, EvoMotor * second) {
+        _wheels[0].motor = first;
+        _wheels[1].motor = second;
+        _count = second ? 2 : 1;
+    }
     ~EvoMotionGroup();
 
-    EvoMotorProfile profile{};
+    EvoMotorProfile profile {};
     bool customProfile = false;
 
     /** Spacing is only used with two wheels. Call while idle: it scales the measured travel. */
     void setRobot(float diameter, float spacing, float trim);
     bool begin();
-    bool ready() const { return _ready; }
-    bool ok() const { return _ok; }
-    bool profiled() const { return _profiled; }
+    bool ready() const {
+        return _ready;
+    }
+    bool ok() const {
+        return _ok;
+    }
+    bool profiled() const {
+        return _profiled;
+    }
     /** Takes the heading from a gyro, or from the wheels again with nullptr. Stops the robot. The heading does not jump. */
     bool useGyro(EvoHeading *gyro);
-    bool usesGyro() const { return _gyro; }
+    bool usesGyro() const {
+        return _gyro;
+    }
 
     /** Moves along c and h together. When only one of them is used, it is measured from where the command was given. */
     bool move(float c, float h, const Limits &limits, MotorStop then, bool wait);
@@ -91,11 +105,19 @@ public:
 
     bool position(double &c, double &h);
     void velocity(float &c, float &h) const;
-    bool active() const { return _state != Idle; }
-    bool done() const { return _done; }
+    bool active() const {
+        return _state != Idle;
+    }
+    bool done() const {
+        return _done;
+    }
     bool stalled() const;
-    float plannedSpeed() const { return _curve.v; }
-    const char *error() const { return _error; }
+    float plannedSpeed() const {
+        return _curve.v;
+    }
+    const char *error() const {
+        return _error;
+    }
     bool fail(const char *reason);
 
 private:
@@ -129,7 +151,7 @@ private:
     const char *_error = "";
     volatile State _state = Idle;
 
-    Request _request{};
+    Request _request {};
     bool _pending = false, _carry = false, _fresh = false, _untilStalled = false;
     int _quiet = 0, _limit = 0, _duty = 0;
     uint32_t _lastUs = 0, _launchUs = 0, _runUs = 0;
@@ -140,7 +162,7 @@ private:
     float _kc = 0, _kh = 0, _norm = 1, _edge = 0, _startTime = 0, _offset = 0, _sideC = 0, _sideH = 0;
     float _sideLast = 0, _sideRate = 0, _sideSum = 0;
     float _goalC = 0, _goalH = 0, _speedC = 0, _speedH = 0, _smoothC = 0, _smoothH = 0;
-    Limits _slewC{}, _slewH{};
+    Limits _slewC {}, _slewH {};
     EvoSCurve _curve;
     float _sideMax = 1; // mm*s, one degree of heading for a second
     uint32_t _launchCount[2] = {0, 0};
@@ -170,7 +192,9 @@ private:
     void velocityStep(float dt, int32_t (&out)[2]);
     void holdStep(float dt, int32_t (&out)[2]);
     float side(float error, float dt);
-    void resetSide() { _sideLast = _sideRate = _sideSum = 0; }
+    void resetSide() {
+        _sideLast = _sideRate = _sideSum = 0;
+    }
     void finish(bool ok, const char *reason, MotorStop then);
     void cancel(const char *reason);
 };
@@ -179,7 +203,7 @@ private:
 class EvoMotionEngine
 {
 public:
-    static bool start(EvoX1EV2 *board, const char *&error);
+    static bool start(EvoX1EV2 *board, const char * & error);
     static bool lock();
     static void unlock();
     /** Takes the motors from any other group. Call with the lock held. */

@@ -122,8 +122,21 @@ class Color:
         return int(r + m + 0.5), int(g + m + 0.5), int(b + m + 0.5)
 
 
-_COLOR_NAMES = ("RED", "ORANGE", "YELLOW", "GREEN", "CYAN", "BLUE", "VIOLET", "MAGENTA",
-                "WHITE", "GRAY", "BLACK", "BROWN", "NONE")
+_COLOR_NAMES = (
+    "RED",
+    "ORANGE",
+    "YELLOW",
+    "GREEN",
+    "CYAN",
+    "BLUE",
+    "VIOLET",
+    "MAGENTA",
+    "WHITE",
+    "GRAY",
+    "BLACK",
+    "BROWN",
+    "NONE",
+)
 
 Color.RED = Color(0)
 Color.ORANGE = Color(30)

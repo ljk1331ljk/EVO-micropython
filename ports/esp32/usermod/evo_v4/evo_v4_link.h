@@ -21,9 +21,15 @@ public:
     bool motorCounts(int32_t (&counts)[6]);
     bool motorSlowDecay(bool on);
     bool stopAll();
-    bool supportsMotorBatch() const { return _batchSupported; }
-    bool supportsSlowDecay() const { return _slowDecaySupported; }
-    uint32_t firmwareVersion() const { return _version; }
+    bool supportsMotorBatch() const {
+        return _batchSupported;
+    }
+    bool supportsSlowDecay() const {
+        return _slowDecaySupported;
+    }
+    uint32_t firmwareVersion() const {
+        return _version;
+    }
 
     volatile uint32_t _stops = 0; // stopAll() calls, seen by the motion controller
 

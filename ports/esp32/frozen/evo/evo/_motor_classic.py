@@ -32,6 +32,7 @@ def _start_timer():
     global _timer
     if _timer is None:
         from machine import Timer
+
         _timer = Timer(3)
         _timer.init(period=_TICK, mode=Timer.PERIODIC, callback=_tick)
 
@@ -41,7 +42,8 @@ class EvoMotor:
 
     def __init__(self, port, positive_direction=None, gears=None, type=None, flip=False):
         self._gear, self._type, flip = motor_args(
-            positive_direction, gears, type, flip, _evo.GENERICWITHENCODER)
+            positive_direction, gears, type, flip, _evo.GENERICWITHENCODER
+        )
         self.port = port
         self._motor = _evo.EvoMotor(port=port, type=self._type, flip=flip)
         self._offset = 0
@@ -244,8 +246,9 @@ class EvoMotorPair:
     with the encoders. Their speed is a motor power, set with settings().
     """
 
-    def __init__(self, left_motor, right_motor, wheel_diameter=None, axle_track=None, trim=0,
-                 imu=None):
+    def __init__(
+        self, left_motor, right_motor, wheel_diameter=None, axle_track=None, trim=0, imu=None
+    ):
         if wheel_diameter is not None and not isinstance(wheel_diameter, (int, float)):
             wheel_diameter, imu = None, wheel_diameter  # older EvoMotorPair(m1, m2, imu)
         self.left_motor = left_motor
@@ -407,8 +410,12 @@ class EvoMotorPair:
         first = self._travel()
         _wait(50)
         distance, angle = self._travel()
-        return (self._distance + distance, (distance - first[0]) * 20,
-                self._angle + angle, (angle - first[1]) * 20)
+        return (
+            self._distance + distance,
+            (distance - first[0]) * 20,
+            self._angle + angle,
+            (angle - first[1]) * 20,
+        )
 
     def distance(self):
         self._need_robot()
