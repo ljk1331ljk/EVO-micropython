@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "channel": "test",
+  "version": "80ad65c",
+  "commit": "80ad65ccd6048e5c8b9316690186f3706c6cd38c",
+  "built": "2026-12-23 11:58 UTC",
+  "boards": {
+    "EVOX1E": {
+      "name": "EVO X1E",
+      "chip": "esp32s3",
+      "flash": {
+        "flash_mode": "dio",
+        "flash_size": "4MB",
+        "flash_freq": "80m"
+      },
+      "merged": {
+        "file": "firmware.bin",
+        "offset": 0,
+        "size": 1978768,
+        "sha256": "2681c381a7b064ee97b075e7825bb62fb976cbf2256fb353e3a5c53b34d66736"
+      },
+      "parts": [
+        {
+          "file": "bootloader.bin",
+          "offset": 0,
+          "size": 19232,
+          "sha256": "fb6ea04595ae60461db0f37e97fcdb3eccb53ad173e631c76cf9342470b32af3"
+        },
+        {
+          "file": "partition-table.bin",
+          "offset": 32768,
+          "size": 3072,
+          "sha256": "520c18ca0bda73aed288d427d260ab051d71219f605707350e6c42401f4836fc"
+        },
+        {
+          "file": "micropython.bin",
+          "offset": 65536,
+          "size": 1913232,
+          "sha256": "95faecbea42a4160b62b87f6d001c643ee6f8c6616388536afc93810151d988d"
+        }
+      ]
+    },
+    "EVOX1EV2": {
+      "name": "EvolutionX1E V4.0",
+      "chip": "esp32s3",
+      "flash": {
+        "flash_mode": "dio",
+        "flash_size": "4MB",
+        "flash_freq": "80m"
+      },
+      "merged": {
+        "file": "firmware.bin",
+        "offset": 0,
+        "size": 1999712,
+        "sha256": "4eacdc1aa983a1a08371d9e6d3be30a387e8bc1d275b3c65408a54b818d654e1"
+      },
+      "parts": [
+        {
+          "file": "bootloader.bin",
+          "offset": 0,
+          "size": 19232,
+          "sha256": "3923432006ad772a9017fd15f1674e082cc640eecc5222ac5f948577c2e6f28a"
+        },
+        {
+          "file": "partition-table.bin",
+          "offset": 32768,
+          "size": 3072,
+          "sha256": "520c18ca0bda73aed288d427d260ab051d71219f605707350e6c42401f4836fc"
+        },
+        {
+          "file": "micropython.bin",
+          "offset": 65536,
+          "size": 1934176,
+          "sha256": "7eebf4cb3e20be6081e9f705d1c61637f69c1d9d0d54a6a8596dad301c4e4d8e"
+        }
+      ]
+    },
+    "EVOX1P": {
+      "name": "EVO X1P",
+      "chip": "esp32s3",
+      "flash": {
+        "flash_mode": "dio",
+        "flash_size": "4MB",
+        "flash_freq": "80m"
+      },
+      "merged": {
+        "file": "firmware.bin",
+        "offset": 0,
+        "size": 1981600,
+        "sha256": "9e3c3f1bbf8d4f9cb19e9b5d696b314bf9b65397da5a6548f70bebef9bca085e"
+      },
+      "parts": [
+        {
+          "file": "bootloader.bin",
+          "offset": 0,
+          "size": 19232,
+          "sha256": "af8a49cd5e67b1e8a4a411bb2b79c1ddbb7841c6a032e636fddfe0a1ec4ed1db"
+        },
+        {
+          "file": "partition-table.bin",
+          "offset": 32768,
+          "size": 3072,
+          "sha256": "520c18ca0bda73aed288d427d260ab051d71219f605707350e6c42401f4836fc"
+        },
+        {
+          "file": "micropython.bin",
+          "offset": 65536,
+          "size": 1916064,
+          "sha256": "c2a7b92fda385be9cf3eaf6246f3dcbac145843bb5a6221e325c0baedae1b175"
+        }
+      ]
+    }
+  }
+}

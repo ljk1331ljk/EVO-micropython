@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EVO test firmware</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1rem; }
+    .warning { border: 2px solid #c60; border-radius: 6px; padding: 0 1rem; }
+  </style>
+</head>
+<body>
+  <h1>EVO test firmware</h1>
+  <div class="warning">
+    <p><strong>This is a test build, not a release.</strong> Build 80ad65c, 2026-12-23 11:58 UTC.</p>
+    <p>Lift the wheels off the table before the first start: a program saved on the board runs
+    again, and movement functions have changed.</p>
+  </div>
+  <p>Connect the board by USB, press Flash and pick its port. Leave "Erase device" unticked to
+  keep saved programs and settings.</p>
+    <section>
+      <h2>EVO X1E</h2>
+      <esp-web-install-button manifest="latest/EVOX1E/web-manifest.json">
+        <button slot="activate">Flash EVO X1E</button>
+        <span slot="unsupported">Use Chrome or Edge on a computer to flash from this page.</span>
+      </esp-web-install-button>
+      <p>Files: <a href="latest/EVOX1E/firmware.bin" download>firmware.bin</a> (write at 0x0),
+      or <a href="latest/EVOX1E/bootloader.bin" download>bootloader.bin</a> at 0x0,
+      <a href="latest/EVOX1E/partition-table.bin" download>partition-table.bin</a> at 0x8000 and
+      <a href="latest/EVOX1E/micropython.bin" download>micropython.bin</a> at 0x10000.</p>
+    </section>
+    <section>
+      <h2>EvolutionX1E V4.0</h2>
+      <esp-web-install-button manifest="latest/EVOX1EV2/web-manifest.json">
+        <button slot="activate">Flash EvolutionX1E V4.0</button>
+        <span slot="unsupported">Use Chrome or Edge on a computer to flash from this page.</span>
+      </esp-web-install-button>
+      <p>Files: <a href="latest/EVOX1EV2/firmware.bin" download>firmware.bin</a> (write at 0x0),
+      or <a href="latest/EVOX1EV2/bootloader.bin" download>bootloader.bin</a> at 0x0,
+      <a href="latest/EVOX1EV2/partition-table.bin" download>partition-table.bin</a> at 0x8000 and
+      <a href="latest/EVOX1EV2/micropython.bin" download>micropython.bin</a> at 0x10000.</p>
+    </section>
+    <section>
+      <h2>EVO X1P</h2>
+      <esp-web-install-button manifest="latest/EVOX1P/web-manifest.json">
+        <button slot="activate">Flash EVO X1P</button>
+        <span slot="unsupported">Use Chrome or Edge on a computer to flash from this page.</span>
+      </esp-web-install-button>
+      <p>Files: <a href="latest/EVOX1P/firmware.bin" download>firmware.bin</a> (write at 0x0),
+      or <a href="latest/EVOX1P/bootloader.bin" download>bootloader.bin</a> at 0x0,
+      <a href="latest/EVOX1P/partition-table.bin" download>partition-table.bin</a> at 0x8000 and
+      <a href="latest/EVOX1P/micropython.bin" download>micropython.bin</a> at 0x10000.</p>
+    </section>
+  <p><a href="latest/manifest.json">manifest.json</a></p>
+</body>
+</html>
