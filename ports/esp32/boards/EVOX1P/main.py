@@ -1,6 +1,7 @@
 import os
 import sys
 import time
+import _evo
 from machine import Pin
 
 import evo
@@ -308,6 +309,15 @@ def update_motor_controller():
         sys.print_exception(e)
 
 
+def start_usb_downloads():
+    try:
+        import EvoDownloadManager
+
+        EvoDownloadManager.usb_start()
+    except Exception as e:
+        sys.print_exception(e)
+
+
 def note_held_buttons():
     if STAYS_CONNECTED:
         for btn in (left_btn, right_btn, select_btn):
@@ -336,6 +346,7 @@ def main():
     note_held_buttons()
     if STAYS_CONNECTED:
         EvoPrograms.menu_active = True
+        start_usb_downloads()
         # Downloads that arrive meanwhile wait for the menu.
         update_motor_controller()
         display_menu(items, selected)
@@ -418,7 +429,10 @@ except KeyboardInterrupt:
         # Ctrl-C from a program on the computer. Otherwise the screen would
         # keep showing a menu that no longer answers.
         show_line("Menu stopped by USB", 0, True, False)
-        show_line("Press reset", 2, False, True)
+        show_line("Disconnect or", 2, False, False)
+        show_line("press reset", 3, False, True)
+        if hasattr(_evo, "usb_menu_stopped"):
+            _evo.usb_menu_stopped()
     raise
 finally:
     # Back at the prompt, a download has to restart the board again.

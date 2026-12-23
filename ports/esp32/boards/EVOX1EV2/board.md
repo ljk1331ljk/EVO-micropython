@@ -38,3 +38,23 @@ it ends, the menu has it selected. A sender can put `"run": false` in `PUT_END`
 to only save it. Timers or pins that a program set up
 itself can linger until the reset button is pressed, and a program that uses a
 Bluetooth gamepad cannot receive downloads while it runs.
+
+## Downloads over USB
+
+The menu stays up with a USB cable connected. A computer sends what it would
+send over Bluetooth, in frames on the USB serial port, without any Ctrl-C:
+
+    1E 45 56  <channel>  <length, 2 bytes, low first>  <data>
+
+`<channel>` is `C` (43) for what goes to the control characteristic (JSON
+lines ending in a newline) or `D` (44) for a data frame of the data
+characteristic. `<length>` is at most 600. A reply is one line, `1E 45 56`
+followed by the JSON and a newline, mixed with what programs print. `HELLO`
+reports the `data_payload_size` for USB (512, not counting the 8-byte header).
+Send the next data frames only after the `PUT_ACK`, every `ack_every` frames.
+`{"op": "STOP_PROGRAM"}` stops the running program and leaves the menu up.
+Frames are dropped unless the menu has started.
+
+Ctrl-C still stops the menu, for the REPL and tools such as mpremote. The menu
+comes back when they close the port, or restart the board from the friendly
+REPL (Ctrl-B, Ctrl-D), or when reset is pressed.

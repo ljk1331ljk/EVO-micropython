@@ -39,6 +39,12 @@
 // TinyUSB class drivers include it for the same purpose).
 #include "device/usbd_pvt.h"
 
+#if MICROPY_HW_EVO_USB_LINK
+// Downloads over USB: ports/esp32/usermod/evo_usb_link.c.
+bool evo_usb_link_rx(int c);
+void evo_usb_link_line_state(bool dtr);
+#endif
+
 static uint8_t cdc_itf_pending; // keep track of cdc interfaces which need attention to poll
 static int8_t cdc_connected_flush_delay = 0;
 
@@ -80,6 +86,11 @@ void MICROPY_WRAP_TUD_CDC_RX_CB(tud_cdc_rx_cb)(uint8_t itf) {
     for (uint32_t bytes_avail = tud_cdc_n_available(itf); bytes_avail > 0; --bytes_avail) {
         if (ringbuf_free(&stdin_ringbuf)) {
             int data_char = tud_cdc_read_char();
+            #if MICROPY_HW_EVO_USB_LINK
+            if (evo_usb_link_rx(data_char)) {
+                continue;
+            }
+            #endif
             #if MICROPY_KBD_EXCEPTION
             if (data_char == mp_interrupt_char) {
                 // Clear the ring buffer
@@ -194,6 +205,9 @@ void MICROPY_WRAP_TUD_CDC_LINE_STATE_CB(tud_cdc_line_state_cb)(uint8_t itf, bool
         // avoid a full FIFO blocking writes on the next connection.
         tud_cdc_n_write_clear(itf);
     }
+    #endif
+    #if MICROPY_HW_EVO_USB_LINK
+    evo_usb_link_line_state(dtr);
     #endif
     #if MICROPY_HW_USB_CDC_DTR_RTS_BOOTLOADER
     if (dtr && !rts) {

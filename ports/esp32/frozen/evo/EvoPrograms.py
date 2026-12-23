@@ -19,6 +19,12 @@ def downloaded(name):
     global downloads, pending, _interrupted
     pending = name
     downloads += 1
+    stop_program()
+
+
+def stop_program():
+    """Stops the running program, if any. The menu stays."""
+    global _interrupted
     if _running:
         import _evo
 
