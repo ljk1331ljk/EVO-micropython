@@ -41,6 +41,9 @@ BUTTON_L_PIN = const(46)
 BUTTON_C_PIN = const(11)
 BUTTON_R_PIN = const(10)
 BUZZER_PIN = const(14)
+# The program menu stays running, and connected, when a program is downloaded.
+KEEP_CONNECTED = True
+
 NEOPIXEL_PIN = const(3)
 NEOPIXEL_COUNT = const(4)
 SDA0_PIN = const(1)

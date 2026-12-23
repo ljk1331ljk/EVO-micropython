@@ -15,6 +15,9 @@
 #define MICROPY_HW_USB_PRODUCT_FS_STRING EVO_DEFAULT_NAME
 #define EVO_DEVICE_TYPE "EvoX1EV2"
 #define EVO_CONTROLLER_TYPE "EvoX1EV2"
+// Programs are kept in /programs/<name>/ and started from the menu.
+#define EVO_MULTIPLE_PROGRAM_FILESYSTEM (true)
+#define EVO_PROGRAM_MENU (1)
 #define EVO_DEFAULT_BLE_DOWNLOAD_ENABLED (false)
 #define EVO_DEFAULT_BLE_DOWNLOAD_ON_BOOT (false)
 

@@ -46,6 +46,11 @@ void evo_soft_reset_cleanup(void) {
 #define EVO_MULTIPLE_PROGRAM_FILESYSTEM (false)
 #endif
 
+// Set by boards whose program menu cannot do without /programs.
+#ifndef EVO_PROGRAM_MENU
+#define EVO_PROGRAM_MENU (0)
+#endif
+
 #ifndef EVO_DOWNLOAD_ENABLED
 #define EVO_DOWNLOAD_ENABLED (true)
 #endif
@@ -396,7 +401,7 @@ static mp_obj_t load_config(void) {
 
         mp_obj_t raw_multiple_program = dict_get_default(raw_cfg, MP_QSTR_multiple_program_filesystem,
             mp_obj_new_bool(EVO_MULTIPLE_PROGRAM_FILESYSTEM));
-        mp_obj_t multiple_program = mp_obj_new_bool(obj_to_bool(raw_multiple_program, EVO_MULTIPLE_PROGRAM_FILESYSTEM));
+        mp_obj_t multiple_program = mp_obj_new_bool(EVO_PROGRAM_MENU || obj_to_bool(raw_multiple_program, EVO_MULTIPLE_PROGRAM_FILESYSTEM));
 
         mp_obj_t raw_bluetooth_enabled = dict_get_default(raw_cfg, MP_QSTR_bluetooth_enabled,
             mp_obj_new_bool(EVO_BLUETOOTH_ENABLED));
@@ -693,6 +698,20 @@ static mp_obj_t get_multiple_program_filesystem(void) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(get_multiple_program_filesystem_obj, get_multiple_program_filesystem);
 
+// interrupt_program(): raises KeyboardInterrupt in the running program, for the
+// program menu. Scheduled, so that it cannot go off inside the caller, which is
+// usually a Bluetooth callback that would swallow it.
+static mp_obj_t interrupt_now(mp_obj_t unused) {
+    mp_sched_keyboard_interrupt();
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(interrupt_now_obj, interrupt_now);
+
+static mp_obj_t interrupt_program(void) {
+    return mp_obj_new_bool(mp_sched_schedule(MP_OBJ_FROM_PTR(&interrupt_now_obj), mp_const_none));
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(interrupt_program_obj, interrupt_program);
+
 static const MP_DEFINE_STR_OBJ(evo_firmware_version_obj, MICROPY_GIT_TAG " on " MICROPY_BUILD_DATE EVO_MICROPY_BUILD_TYPE_PAREN);
 
 static mp_obj_t get_firmware_version(void) {
@@ -873,6 +892,7 @@ static const mp_rom_map_elem_t evo_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_get_controller_type), MP_ROM_PTR(&get_controller_type_obj) },
     { MP_ROM_QSTR(MP_QSTR_get_download_config), MP_ROM_PTR(&get_download_config_obj) },
     { MP_ROM_QSTR(MP_QSTR_get_bluetooth_enabled), MP_ROM_PTR(&get_bluetooth_enabled_obj) },
+    { MP_ROM_QSTR(MP_QSTR_interrupt_program), MP_ROM_PTR(&interrupt_program_obj) },
     { MP_ROM_QSTR(MP_QSTR_get_multiple_program_filesystem), MP_ROM_PTR(&get_multiple_program_filesystem_obj) },
     { MP_ROM_QSTR(MP_QSTR_get_firmware_version), MP_ROM_PTR(&get_firmware_version_obj) },
     { MP_ROM_QSTR(MP_QSTR_get_config), MP_ROM_PTR(&get_config_obj) },

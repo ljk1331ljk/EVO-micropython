@@ -6,6 +6,8 @@ import utime
 import machine
 import gc
 
+import EvoPrograms
+
 try:
     import uos as os
 except ImportError:
@@ -627,10 +629,20 @@ def _list_root():
     return _list_dir("/")
 
 
+def _firmware_version():
+    try:
+        import _evo
+
+        return _evo.get_firmware_version()
+    except Exception:
+        return None
+
+
 def _program_capabilities():
     supported = _programs_enabled()
 
     return {
+        "keeps_connection": EvoPrograms.menu_active,
         "supported": supported,
         "root": PROGRAMS_ROOT,
         "main_file": PROGRAM_MAIN_FILE,
@@ -925,6 +937,7 @@ class EvoDownloadManager:
         self._ctrl_last_rx_ms = utime.ticks_ms()
         self._CTRL_MAX_BUF = 4096
         self._CTRL_IDLE_RESET_MS = 4000
+        self._uploaded = []  # files received since the last RESET
 
         self._supports = [
             "HELLO",
@@ -973,6 +986,12 @@ class EvoDownloadManager:
     # BLE advertise
     # -------------------------------------------------------------------------
 
+    def reclaim(self):
+        """Takes Bluetooth back after a program used it, such as for a gamepad."""
+        self._ble.irq(self._irq)
+        if self._conn_handle is None:
+            self.start_advertising()
+
     def start_advertising(self, interval_us=None):
         if interval_us is None:
             interval_us = self._adv_interval_us
@@ -1017,6 +1036,7 @@ class EvoDownloadManager:
             conn_handle, addr_type, addr = data
             self._conn_handle = conn_handle
             self.stop_advertising()
+            self._uploaded = []
             self._queue_overflow_reported = False
 
             self._notify_json(
@@ -1380,6 +1400,7 @@ class EvoDownloadManager:
                     "ver": 5,
                     "device": self._name,
                     "service": "EvoDownloadManager",
+                    "firmware_version": _firmware_version(),
                     "mode": (
                         "multiple_program_filesystem" if multi["supported"] else "root_main_py"
                     ),
@@ -1716,6 +1737,7 @@ class EvoDownloadManager:
 
                 _safe_replace(tmp_path, final_path)
                 _mark_program_download(final_path)
+                self._uploaded.append(final_path)
 
                 self._put_active = False
                 self._put_path = None
@@ -1757,6 +1779,15 @@ class EvoDownloadManager:
             # downloaded program has run. Default to a full board reset after
             # uploads so each run starts like the first run after flashing.
             mode = cmd.get("mode", "hard")
+            uploaded, self._uploaded = self._uploaded, []
+
+            # A board with a program menu only has to show new programs, so
+            # it stays connected. Anything else still needs the restart.
+            if EvoPrograms.menu_active and uploaded and all(map(_is_program_file, uploaded)):
+                self._notify_json({"op": "RESETTING", "mode": mode, "restart": False})
+                EvoPrograms.downloaded()
+                return
+
             self._notify_json(
                 {
                     "op": "RESETTING",
@@ -2194,6 +2225,11 @@ def start(
     _service_instance.start_advertising(interval_us=adv_interval_us)
 
     return _service_instance
+
+
+def reclaim():
+    if _service_instance is not None:
+        _service_instance.reclaim()
 
 
 def stop():

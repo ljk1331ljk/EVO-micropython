@@ -7,6 +7,7 @@ from evo import *
 from pins import *
 from EvoOLED import *
 from EvoBattery import *
+import EvoPrograms
 
 
 # =========================
@@ -35,6 +36,9 @@ select_btn = Pin(BUTTON_C_PIN, Pin.IN, Pin.PULL_UP)
 PROJECT_ROOT = "/programs"
 DOWNLOAD_ORDER_FILE = ".evo_download_order"
 BLE_SETTING_ITEM = "__ble_setting__"
+# On the EvoX1EV2 a download does not restart the board: the menu stays up,
+# stops a running program and shows the new one.
+STAYS_CONNECTED = globals().get("KEEP_CONNECTED", False)
 
 
 # =========================
@@ -235,6 +239,16 @@ def run_project(project_name):
     display_running(project_name)
     time.sleep(0.5)
 
+    if STAYS_CONNECTED:
+        seen = EvoPrograms.downloads
+        try:
+            return EvoPrograms.run(main_file, PROJECT_ROOT)
+        except Exception as e:
+            print("Program failed:", repr(e))
+            display_error(e)
+            wait_for_select(seen)
+            return False
+
     try:
         import sys
 
@@ -257,6 +271,15 @@ def run_project(project_name):
         while True:
             time.sleep(1)
 
+    return True
+
+
+def wait_for_select(seen):
+    """Waits for the centre button, or for a download newer than ``seen``."""
+    while not button_pressed(select_btn) and EvoPrograms.downloads == seen:
+        time.sleep(0.05)
+    wait_button_release(select_btn)
+
 
 # =========================
 # Main launcher
@@ -267,48 +290,62 @@ def main():
     items = get_menu_items()
 
     selected = 0
+    seen = EvoPrograms.downloads
     display_menu(items, selected)
+    EvoPrograms.menu_active = STAYS_CONNECTED
 
     while True:
-        if button_pressed(left_btn):
-            selected -= 1
-
-            if selected < 0:
-                selected = len(items) - 1
-
-            display_menu(items, selected)
-            wait_button_release(left_btn)
-
-        if button_pressed(right_btn):
-            selected += 1
-
-            if selected >= len(items):
+        try:
+            if EvoPrograms.downloads != seen:
+                # The newest download is at the top, ready to run.
+                seen = EvoPrograms.downloads
+                items = get_menu_items()
                 selected = 0
+                display_menu(items, selected)
 
-            display_menu(items, selected)
-            wait_button_release(right_btn)
+            if button_pressed(left_btn):
+                selected -= 1
 
-        if button_pressed(select_btn):
-            wait_button_release(select_btn)
-            item = items[selected]
+                if selected < 0:
+                    selected = len(items) - 1
 
-            if item == BLE_SETTING_ITEM:
-                set_bluetooth_enabled(not get_bluetooth_enabled())
+                display_menu(items, selected)
+                wait_button_release(left_btn)
+
+            if button_pressed(right_btn):
+                selected += 1
+
+                if selected >= len(items):
+                    selected = 0
+
+                display_menu(items, selected)
+                wait_button_release(right_btn)
+
+            if button_pressed(select_btn):
+                wait_button_release(select_btn)
+                item = items[selected]
+
+                if item != BLE_SETTING_ITEM:
+                    if run_project(item):
+                        display_end_program(item)
+                        wait_for_select(seen)
+                else:
+                    set_bluetooth_enabled(not get_bluetooth_enabled())
+
                 items = get_menu_items()
                 if selected >= len(items):
                     selected = len(items) - 1
                 display_menu(items, selected)
-            else:
-                run_project(item)
-                display_end_program(item)
-                while not button_pressed(select_btn):
-                    pass
-                items = get_menu_items()
-                if selected >= len(items):
-                    selected = len(items) - 1
-                display_menu(items, selected)
 
-        time.sleep(0.05)
+            time.sleep(0.05)
+        except KeyboardInterrupt:
+            # A download can arrive just as a program ends.
+            if not EvoPrograms.take_interrupt():
+                raise
 
 
-main()
+try:
+    main()
+finally:
+    # Back at the prompt, a download has to restart the board again.
+    EvoPrograms.menu_active = False
