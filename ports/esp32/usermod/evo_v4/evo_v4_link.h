@@ -1,4 +1,4 @@
-// SPI link to the RP2354B motor controller of the EvolutionX1E V4.0.
+// SPI link to the RP2354B motor controller of the EvoX1EV2.
 #pragma once
 #include <stdint.h>
 #include "freertos/FreeRTOS.h"

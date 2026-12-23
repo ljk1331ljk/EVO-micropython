@@ -1,4 +1,4 @@
-// _evo_v4: motors of the EvolutionX1E V4.0. Used through the evo package;
+// _evo_v4: motors of the EvoX1EV2. Used through the evo package;
 // lengths are mm at the wheel, as in evo_v4_motion.h.
 #include "py/mpconfig.h"
 #if MICROPY_HW_EVO_RP2354

@@ -21,8 +21,8 @@ class Port:
     M2 = const(2)
     M3 = const(3)
     M4 = const(4)
-    M5 = const(5)  # EvolutionX1E V4.0 only
-    M6 = const(6)  # EvolutionX1E V4.0 only
+    M5 = const(5)  # EvoX1EV2 only
+    M6 = const(6)  # EvoX1EV2 only
 
     A = M1
     B = M2

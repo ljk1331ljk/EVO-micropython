@@ -15,15 +15,15 @@ import sys
 from pathlib import Path
 
 PARTS = (("bootloader.bin", 0x0), ("partition-table.bin", 0x8000), ("micropython.bin", 0x10000))
-NAMES = {"EVOX1E": "EVO X1E", "EVOX1P": "EVO X1P", "EVOX1EV2": "EvolutionX1E V4.0"}
+NAMES = {"EVOX1E": "EVO X1E", "EVOX1P": "EVO X1P", "EVOX1EV2": "EvoX1EV2"}
 
 
 # Runs evo.firmware on the board over USB, through the raw REPL. Braces are not
 # escaped: this is inserted into the page as it is.
 MOTOR_CONTROLLER = """
     <section id="rp">
-      <h2>EvolutionX1E V4.0 motor controller</h2>
-      <p>The V4.0 has a second chip that drives the motors, with its own firmware. Flash the
+      <h2>EvoX1EV2 motor controller</h2>
+      <p>The EvoX1EV2 has a second chip that drives the motors, with its own firmware. Flash the
       board first, close any other program using its port, then check.</p>
       <p><button id="rp-check">Check version</button>
       <label><input type="checkbox" id="rp-lifted"> The wheels are off the ground</label>

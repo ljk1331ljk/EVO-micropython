@@ -1,4 +1,4 @@
-// Measured motor constants of the EvolutionX1E V4.0 motion controller.
+// Measured motor constants of the EvoX1EV2 motion controller.
 #pragma once
 #include "evo_v4_compat.h"
 

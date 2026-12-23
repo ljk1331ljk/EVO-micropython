@@ -10,25 +10,79 @@ from .tools import wait
 
 
 class _Light:
-    def __init__(self):
-        self._pixels = None
+    """The NeoPixels on the board, numbered from 1 along the chain.
 
-    def on(self, color):
+    blink() and animate() run in the background on Timer(1). On the EvoX1EV2,
+    1 is bottom left, 2 top left, 3 top right and 4 bottom right.
+    """
+
+    def __init__(self):
+        self._pin = self._pixels = self._timer = None
+        self._run = 0  # changes whenever the background pattern must end
+
+    def _strip(self):
         if self._pixels is None:
             from neopixel import NeoPixel
 
-            self._pixels = NeoPixel(Pin(pins.NEOPIXEL_PIN), getattr(pins, "NEOPIXEL_COUNT", 1))
-        self._pixels.fill(color.rgb())
-        self._pixels.write()
+            if not hasattr(pins, "NEOPIXEL_PIN"):
+                raise NotImplementedError("this board has no NeoPixels")
+            self._pin = Pin(pins.NEOPIXEL_PIN, Pin.OUT)
+            self._pixels = NeoPixel(self._pin, getattr(pins, "NEOPIXEL_COUNT", 1))
+        return self._pixels
 
-    def off(self):
-        self.on(Color.NONE)
+    def _write(self, color, number=None):
+        pixels = self._strip()
+        if number is None:
+            pixels.fill(color.rgb())
+        elif 1 <= number <= len(pixels):
+            pixels[number - 1] = color.rgb()
+        else:
+            raise ValueError("the pixels are numbered 1 to {}".format(len(pixels)))
+        # On the X1E the button shares the pin, and reading it makes it an input.
+        self._pin.init(Pin.OUT)
+        pixels.write()
+
+    def _stop(self):
+        self._run += 1
+        if self._timer is not None:
+            self._timer.deinit()
+
+    def on(self, color, number=None):
+        """Lights all pixels, or only pixel ``number``, leaving the others."""
+        self._stop()
+        self._write(color, number)
+
+    def off(self, number=None):
+        self.on(Color.NONE, number)
 
     def blink(self, color, durations):
-        """Turns on and off for the given times in ms, once through."""
-        for i, duration in enumerate(durations):
-            self.on(color if i % 2 == 0 else Color.NONE)
-            wait(duration)
+        """Turns on and off for the given times in ms, over and over."""
+        self._play([(color if i % 2 == 0 else Color.NONE, ms) for i, ms in enumerate(durations)])
+
+    def animate(self, colors, interval):
+        """Shows the colors in turn, each for ``interval`` ms, over and over."""
+        self._play([(color, interval) for color in colors])
+
+    def _play(self, steps):
+        if not steps:
+            raise ValueError("nothing to show")
+        from machine import Timer
+
+        self._stop()
+        if self._timer is None:
+            self._timer = Timer(1)
+        run, index = self._run, 0
+
+        def step(_=None):
+            nonlocal index
+            if run != self._run:
+                return  # already scheduled when the pattern was replaced
+            color, ms = steps[index]
+            index = (index + 1) % len(steps)
+            self._write(color)
+            self._timer.init(period=max(1, int(ms)), mode=Timer.ONE_SHOT, callback=step)
+
+        step()
 
 
 class _Speaker:
@@ -55,7 +109,14 @@ class _Buttons:
         ]
 
     def pressed(self):
-        return {button for pin, button in self._pins if not pin.value()}
+        """The buttons held down now, as a set."""
+        pressed = set()
+        for pin, button in self._pins:
+            # On the X1E the light drives this pin between reads.
+            pin.init(Pin.IN, Pin.PULL_UP)
+            if not pin.value():
+                pressed.add(button)
+        return pressed
 
 
 class _Battery:
@@ -98,12 +159,33 @@ class _Screen:
     def draw_text(self, x, y, text):
         self._display().writeToDisplay(text, x, y, False, True)
 
+    # The screen is 128 by 64 pixels, with (0, 0) at the top left.
+
+    def draw_pixel(self, x, y):
+        self._display().drawPixel(x, y, False, True)
+
+    def draw_line(self, x1, y1, x2, y2):
+        self._display().drawLine(x1, y1, x2, y2, False, True)
+
+    def draw_box(self, x1, y1, x2, y2, fill=False):
+        """The rectangle with these two opposite corners."""
+        self._display().drawRect(
+            min(x1, x2), min(y1, y2), abs(x2 - x1) + 1, abs(y2 - y1) + 1, fill, False, True
+        )
+
+    def draw_circle(self, x, y, r, fill=False):
+        self._display().drawCircle(x, y, r, fill, False, True)
+
+
+# One for every EvoHub, so that a new one can end a running pattern.
+_light = _Light()
+
 
 class EvoHub:
     """Central access point for board-level features."""
 
     def __init__(self):
-        self.light = _Light()
+        self.light = _light
         self.speaker = _Speaker()
         self.buttons = _Buttons()
         self.battery = _Battery()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Puts an RP2354B update image into the EvolutionX1E V4.0 build.
+"""Puts an RP2354B update image into the EvoX1EV2 build.
 
 Usage: evo_rp2354_image.py UPDATE.bin
 
@@ -35,7 +35,7 @@ def main(path):
     ]
     OUTPUT.write_text(
         "# Made by tools/evo_rp2354_image.py. Do not edit.\n"
-        "# Firmware for the RP2354B motor controller of the EvolutionX1E V4.0.\n"
+        "# Firmware for the RP2354B motor controller of the EvoX1EV2.\n"
         "VERSION = ({}, {})\n"
         "CRC = 0x{:08X}\n"
         "IMAGE = (\n{})\n".format(major, minor, zlib.crc32(image), "".join(lines))

@@ -1,6 +1,6 @@
 #ifndef MICROPY_HW_BOARD_NAME
 // Can be set by mpconfigboard.cmake.
-#define MICROPY_HW_BOARD_NAME               "EVO-X1E-V4"
+#define MICROPY_HW_BOARD_NAME               "EvoX1EV2"
 #endif
 #define MICROPY_HW_MCU_NAME                 "ESP32S3"
 
@@ -10,11 +10,11 @@
 #define MICROPY_HW_I2C0_SCL                 (1)
 #define MICROPY_HW_I2C0_SDA                 (2)
 
-#define EVO_DEFAULT_NAME "Evo_X1E_V4"
+#define EVO_DEFAULT_NAME "Evo_X1EV2"
 #define MICROPY_HW_USB_MANUFACTURER_STRING "TribalStudioz"
 #define MICROPY_HW_USB_PRODUCT_FS_STRING EVO_DEFAULT_NAME
-#define EVO_DEVICE_TYPE "EVO-X1E-V4"
-#define EVO_CONTROLLER_TYPE "EVO-X1E-V4"
+#define EVO_DEVICE_TYPE "EvoX1EV2"
+#define EVO_CONTROLLER_TYPE "EvoX1EV2"
 #define EVO_DEFAULT_BLE_DOWNLOAD_ENABLED (false)
 #define EVO_DEFAULT_BLE_DOWNLOAD_ON_BOOT (false)
 

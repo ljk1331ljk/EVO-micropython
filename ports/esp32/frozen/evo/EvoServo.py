@@ -38,7 +38,7 @@ class EvoServo:
         self._drv = None
         self._ch = -1
 
-        # EvolutionX1E V4.0: the servo ports are ESP32 pins behind a level shifter.
+        # EvoX1EV2: the servo ports are ESP32 pins behind a level shifter.
         gpios = getattr(pins, "SERVO_GPIOS", None)
         if gpios and p >= 101:
             if p not in gpios:

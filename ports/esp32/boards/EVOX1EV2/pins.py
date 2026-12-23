@@ -1,4 +1,4 @@
-# EvolutionX1E V4.0 (frozen). Motors M1..M6 are on the RP2354B motor controller,
+# EvoX1EV2 (frozen). Motors M1..M6 are on the RP2354B motor controller,
 # which the firmware drives over SPI, so they have no pins here.
 from micropython import const
 from machine import I2C, Pin
@@ -35,10 +35,11 @@ I2C6 = const(5)
 I2C7 = const(6)
 I2C8 = const(7)
 
-# Other peripherals. The buttons read low while pressed (SW10, SW2, SW1).
-BUTTON_L_PIN = const(11)
-BUTTON_C_PIN = const(10)
-BUTTON_R_PIN = const(46)
+# Other peripherals. The buttons read low while pressed: SW1, SW10, SW2
+# from left to right with the silkscreen upright.
+BUTTON_L_PIN = const(46)
+BUTTON_C_PIN = const(11)
+BUTTON_R_PIN = const(10)
 BUZZER_PIN = const(14)
 NEOPIXEL_PIN = const(3)
 NEOPIXEL_COUNT = const(4)
