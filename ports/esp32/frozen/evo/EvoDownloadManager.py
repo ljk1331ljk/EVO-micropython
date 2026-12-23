@@ -67,9 +67,7 @@ _DEFAULT_ROOT_CFG = {
 
 # /boot.py is intentionally NOT protected.
 # The PWA may upload /boot.py if required.
-_PROTECTED_PATHS = (
-    "/evo_config.json",
-)
+_PROTECTED_PATHS = ("/evo_config.json",)
 
 _MAX_CONTROL_QUEUE = const(16)
 _MAX_DATA_QUEUE = const(32)
@@ -81,6 +79,7 @@ _service_instance = None
 # ============================================================================
 # Config helpers
 # ============================================================================
+
 
 def _copy_dict(d):
     out = {}
@@ -115,9 +114,7 @@ def _root_cfg_normalise(root):
         cfg["controller_type"] = str(root.get("device_type", "UNKNOWN"))
 
     if "multiple_program_filesystem" in root:
-        cfg["multiple_program_filesystem"] = bool(
-            root.get("multiple_program_filesystem", False)
-        )
+        cfg["multiple_program_filesystem"] = bool(root.get("multiple_program_filesystem", False))
 
     if "bluetooth_enabled" in root:
         cfg["bluetooth_enabled"] = bool(root.get("bluetooth_enabled", True))
@@ -201,13 +198,13 @@ def _cfg_load():
 
     # Expose shared top-level values as read-only context to this module.
     cfg["name"] = str(root.get("name", "Evo"))[:24]
-    cfg["controller_type"] = str(root.get(
-        "controller_type",
-        root.get("device_type", "UNKNOWN"),
-    ))
-    cfg["multiple_program_filesystem"] = bool(
-        root.get("multiple_program_filesystem", False)
+    cfg["controller_type"] = str(
+        root.get(
+            "controller_type",
+            root.get("device_type", "UNKNOWN"),
+        )
     )
+    cfg["multiple_program_filesystem"] = bool(root.get("multiple_program_filesystem", False))
     cfg["bluetooth_enabled"] = bool(root.get("bluetooth_enabled", True))
 
     _cfg_cache = cfg
@@ -301,9 +298,11 @@ def sensor_streaming_persistent(on=True):
 def set_sensor_tick_persistent(ms=50):
     return config_set(sensor_tick_ms=max(20, int(ms)))
 
+
 # ============================================================================
 # Utility helpers
 # ============================================================================
+
 
 def _log(enabled, *args):
     if enabled:
@@ -399,10 +398,7 @@ def _is_safe_path_part(part):
 
     for ch in str(part):
         if not (
-            ("a" <= ch <= "z")
-            or ("A" <= ch <= "Z")
-            or ("0" <= ch <= "9")
-            or ch in ("_", "-", ".")
+            ("a" <= ch <= "z") or ("A" <= ch <= "Z") or ("0" <= ch <= "9") or ch in ("_", "-", ".")
         ):
             return False
 
@@ -426,7 +422,7 @@ def _is_program_file(path):
     if not path.startswith(prefix):
         return False
 
-    rel = path[len(prefix):]
+    rel = path[len(prefix) :]
     parts = rel.split("/")
 
     if len(parts) < 2:
@@ -449,7 +445,7 @@ def _program_name_from_path(path):
     if not path.startswith(prefix):
         return None
 
-    rel = path[len(prefix):]
+    rel = path[len(prefix) :]
     parts = rel.split("/")
 
     if len(parts) < 2 or not _is_safe_path_part(parts[0]):
@@ -561,12 +557,14 @@ def _list_dir(path="/"):
     try:
         names = os.listdir(path)
     except Exception as e:
-        return [{
-            "name": path,
-            "path": path,
-            "type": "error",
-            "error": str(e),
-        }]
+        return [
+            {
+                "name": path,
+                "path": path,
+                "type": "error",
+                "error": str(e),
+            }
+        ]
 
     for name in names:
         try:
@@ -582,13 +580,15 @@ def _list_dir(path="/"):
             is_dir = _is_dir_from_stat(st)
 
             if is_dir:
-                items.append({
-                    "name": name,
-                    "path": full,
-                    "type": "dir",
-                    "upload_allowed": False,
-                    "protected": False,
-                })
+                items.append(
+                    {
+                        "name": name,
+                        "path": full,
+                        "type": "dir",
+                        "upload_allowed": False,
+                        "protected": False,
+                    }
+                )
             else:
                 size = 0
 
@@ -600,21 +600,25 @@ def _list_dir(path="/"):
 
                 protected = _is_protected_path(full)
 
-                items.append({
-                    "name": name,
-                    "path": full,
-                    "type": "file",
-                    "size": size,
-                    "upload_allowed": _upload_allowed(full),
-                    "protected": protected,
-                })
+                items.append(
+                    {
+                        "name": name,
+                        "path": full,
+                        "type": "file",
+                        "size": size,
+                        "upload_allowed": _upload_allowed(full),
+                        "protected": protected,
+                    }
+                )
 
         except Exception as e:
-            items.append({
-                "name": str(name),
-                "type": "error",
-                "error": str(e),
-            })
+            items.append(
+                {
+                    "name": str(name),
+                    "type": "error",
+                    "error": str(e),
+                }
+            )
 
     return items
 
@@ -702,12 +706,7 @@ def _safe_replace(tmp_path, final_path):
 
 
 def _u32le(b, i=0):
-    return (
-        b[i]
-        | (b[i + 1] << 8)
-        | (b[i + 2] << 16)
-        | (b[i + 3] << 24)
-    )
+    return b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)
 
 
 def _crc32_u32(data_bytes):
@@ -729,11 +728,13 @@ _FLAG_BREDR_NOT_SUPPORTED = const(0x04)
 def _adv_payload_name_only(name=None, max_name_len=12):
     payload = bytearray()
 
-    payload += bytes((
-        2,
-        _ADV_TYPE_FLAGS,
-        _FLAG_GENERAL_DISC | _FLAG_BREDR_NOT_SUPPORTED,
-    ))
+    payload += bytes(
+        (
+            2,
+            _ADV_TYPE_FLAGS,
+            _FLAG_GENERAL_DISC | _FLAG_BREDR_NOT_SUPPORTED,
+        )
+    )
 
     if name:
         n = str(name).encode()
@@ -847,6 +848,7 @@ def _read_sensor(sensor, obj):
 # EvoDownloadManager
 # ============================================================================
 
+
 class EvoDownloadManager:
     def __init__(self, name="Evo", debug=False):
         self._name = str(name)[:24]
@@ -891,16 +893,18 @@ class EvoDownloadManager:
             bluetooth.FLAG_NOTIFY,
         )
 
-        ((self._h_control, self._h_data, self._h_notify),) = self._ble.gatts_register_services((
+        ((self._h_control, self._h_data, self._h_notify),) = self._ble.gatts_register_services(
             (
-                SERVICE_UUID,
                 (
-                    self._control,
-                    self._data,
-                    self._notify,
+                    SERVICE_UUID,
+                    (
+                        self._control,
+                        self._data,
+                        self._notify,
+                    ),
                 ),
-            ),
-        ))
+            )
+        )
 
         # A characteristic holds only 20 bytes unless its buffer is enlarged,
         # and longer writes are cut off.
@@ -1015,10 +1019,12 @@ class EvoDownloadManager:
             self.stop_advertising()
             self._queue_overflow_reported = False
 
-            self._notify_json({
-                "op": "EVENT",
-                "type": "CONNECTED",
-            })
+            self._notify_json(
+                {
+                    "op": "EVENT",
+                    "type": "CONNECTED",
+                }
+            )
 
         elif event == _IRQ_MTU_EXCHANGED:
             conn_handle, mtu = data
@@ -1069,11 +1075,13 @@ class EvoDownloadManager:
     def _report_queue_overflow(self, queue_name):
         self._queue_overflow_reported = True
 
-        self._notify_json({
-            "op": "BUSY",
-            "reason": "QUEUE_FULL",
-            "queue": queue_name,
-        })
+        self._notify_json(
+            {
+                "op": "BUSY",
+                "reason": "QUEUE_FULL",
+                "queue": queue_name,
+            }
+        )
 
     def _schedule_work(self):
         if not self._work_scheduled:
@@ -1112,7 +1120,7 @@ class EvoDownloadManager:
         size = self._att_payload
 
         for i in range(0, len(payload), size):
-            chunk = payload[i:i + size]
+            chunk = payload[i : i + size]
 
             try:
                 self._ble.gatts_notify(
@@ -1160,11 +1168,13 @@ class EvoDownloadManager:
         size = self._att_payload
 
         for i in range(0, len(txt), size):
-            self._notify_json({
-                "op": "CONSOLE",
-                "stream": stream,
-                "text": txt[i:i + size],
-            })
+            self._notify_json(
+                {
+                    "op": "CONSOLE",
+                    "stream": stream,
+                    "text": txt[i : i + size],
+                }
+            )
 
         return True
 
@@ -1195,10 +1205,13 @@ class EvoDownloadManager:
             self._ctrl_last_rx_ms = utime.ticks_ms()
 
             if len(self._ctrl_buf) + len(frag) > self._CTRL_MAX_BUF:
-                self._error("CTRL_BUF_OVERFLOW", extra={
-                    "buf_len": len(self._ctrl_buf),
-                    "frag_len": len(frag),
-                })
+                self._error(
+                    "CTRL_BUF_OVERFLOW",
+                    extra={
+                        "buf_len": len(self._ctrl_buf),
+                        "frag_len": len(frag),
+                    },
+                )
                 self._ctrl_buf = bytearray()
                 return
 
@@ -1227,9 +1240,13 @@ class EvoDownloadManager:
         try:
             cmd = ujson.loads(cleaned)
         except Exception as e:
-            self._error("BAD_JSON", str(e), {
-                "raw_preview": _safe_str_preview(cleaned, 200),
-            })
+            self._error(
+                "BAD_JSON",
+                str(e),
+                {
+                    "raw_preview": _safe_str_preview(cleaned, 200),
+                },
+            )
             return
 
         if not isinstance(cmd, dict):
@@ -1251,19 +1268,23 @@ class EvoDownloadManager:
 
     def _handle_data_frame(self, frame):
         if not self._put_active or self._put_fp is None:
-            self._notify_json({
-                "op": "PUT_NACK",
-                "seq": 0,
-                "reason": "NOACTIVE",
-            })
+            self._notify_json(
+                {
+                    "op": "PUT_NACK",
+                    "seq": 0,
+                    "reason": "NOACTIVE",
+                }
+            )
             return
 
         if len(frame) < DATA_HEADER_SIZE:
-            self._notify_json({
-                "op": "PUT_NACK",
-                "seq": 0,
-                "reason": "SHORT",
-            })
+            self._notify_json(
+                {
+                    "op": "PUT_NACK",
+                    "seq": 0,
+                    "reason": "SHORT",
+                }
+            )
             return
 
         seq = _u32le(frame, 0)
@@ -1272,11 +1293,13 @@ class EvoDownloadManager:
 
         if self._put_crc32_chunks:
             if len(payload) < 4:
-                self._notify_json({
-                    "op": "PUT_NACK",
-                    "seq": seq,
-                    "reason": "NO_CRC",
-                })
+                self._notify_json(
+                    {
+                        "op": "PUT_NACK",
+                        "seq": seq,
+                        "reason": "NO_CRC",
+                    }
+                )
                 return
 
             want = _u32le(payload, len(payload) - 4)
@@ -1284,23 +1307,27 @@ class EvoDownloadManager:
             got = _crc32_u32(body)
 
             if got != want:
-                self._notify_json({
-                    "op": "PUT_NACK",
-                    "seq": seq,
-                    "reason": "CRC32",
-                    "got": got,
-                    "want": want,
-                })
+                self._notify_json(
+                    {
+                        "op": "PUT_NACK",
+                        "seq": seq,
+                        "reason": "CRC32",
+                        "got": got,
+                        "want": want,
+                    }
+                )
                 return
 
             payload = body
 
         if offset + len(payload) > self._put_size:
-            self._notify_json({
-                "op": "PUT_NACK",
-                "seq": seq,
-                "reason": "BOUNDS",
-            })
+            self._notify_json(
+                {
+                    "op": "PUT_NACK",
+                    "seq": seq,
+                    "reason": "BOUNDS",
+                }
+            )
             return
 
         try:
@@ -1320,19 +1347,23 @@ class EvoDownloadManager:
 
             if should_ack:
                 self._put_last_ack_seq = seq
-                self._notify_json({
-                    "op": "PUT_ACK",
-                    "seq": seq,
-                    "next_offset": self._put_next_offset,
-                })
+                self._notify_json(
+                    {
+                        "op": "PUT_ACK",
+                        "seq": seq,
+                        "next_offset": self._put_next_offset,
+                    }
+                )
 
         except Exception as e:
-            self._notify_json({
-                "op": "PUT_NACK",
-                "seq": seq,
-                "reason": "WRITE",
-                "msg": _safe_str_preview(e, 140),
-            })
+            self._notify_json(
+                {
+                    "op": "PUT_NACK",
+                    "seq": seq,
+                    "reason": "WRITE",
+                    "msg": _safe_str_preview(e, 140),
+                }
+            )
 
     # -------------------------------------------------------------------------
     # Commands
@@ -1343,82 +1374,93 @@ class EvoDownloadManager:
 
         if op == "HELLO":
             multi = _program_capabilities()
-            self._notify_json({
-                "op": "HELLO_ACK",
-                "ver": 5,
-                "device": self._name,
-                "service": "EvoDownloadManager",
-                "mode": (
-                    "multiple_program_filesystem"
-                    if multi["supported"]
-                    else "root_main_py"
-                ),
-                "main_file": "/main.py",
-                "multiple_program_filesystem": multi["supported"],
-                "program_root": multi["root"],
-                "program_main_file": multi["main_file"],
-                "capabilities": {
-                    "multiple_programs": multi,
-                },
-                "mtu_size": self._att_payload,
-                "data_payload_size": self._data_payload_size(),
-                "ack_every": self._ack_every,
-            })
+            self._notify_json(
+                {
+                    "op": "HELLO_ACK",
+                    "ver": 5,
+                    "device": self._name,
+                    "service": "EvoDownloadManager",
+                    "mode": (
+                        "multiple_program_filesystem" if multi["supported"] else "root_main_py"
+                    ),
+                    "main_file": "/main.py",
+                    "multiple_program_filesystem": multi["supported"],
+                    "program_root": multi["root"],
+                    "program_main_file": multi["main_file"],
+                    "capabilities": {
+                        "multiple_programs": multi,
+                    },
+                    "mtu_size": self._att_payload,
+                    "data_payload_size": self._data_payload_size(),
+                    "ack_every": self._ack_every,
+                }
+            )
             return
 
         if op == "INFO":
             multi = _program_capabilities()
-            self._notify_json({
-                "op": "INFO_RESULT",
-                "mode": (
-                    "multiple_program_filesystem"
-                    if multi["supported"]
-                    else "root_main_py"
-                ),
-                "main_file": "/main.py",
-                "program_root": multi["root"],
-                "program_main_file": multi["main_file"],
-                "multiple_program_filesystem": multi["supported"],
-                "capabilities": {
-                    "multiple_programs": multi,
-                },
-                "mtu_size": self._att_payload,
-                "data_payload_size": self._data_payload_size(),
-                "root_only": not multi["supported"],
-                "list_root_only": False,
-                "py_only": True,
-                "run_supported": False,
-                "reset_after_upload": True,
-                "boot_upload_allowed": True,
-                "sensor_read_contract": "read() -> dict",
-                "supports": self._supports,
-            })
+            self._notify_json(
+                {
+                    "op": "INFO_RESULT",
+                    "mode": (
+                        "multiple_program_filesystem" if multi["supported"] else "root_main_py"
+                    ),
+                    "main_file": "/main.py",
+                    "program_root": multi["root"],
+                    "program_main_file": multi["main_file"],
+                    "multiple_program_filesystem": multi["supported"],
+                    "capabilities": {
+                        "multiple_programs": multi,
+                    },
+                    "mtu_size": self._att_payload,
+                    "data_payload_size": self._data_payload_size(),
+                    "root_only": not multi["supported"],
+                    "list_root_only": False,
+                    "py_only": True,
+                    "run_supported": False,
+                    "reset_after_upload": True,
+                    "boot_upload_allowed": True,
+                    "sensor_read_contract": "read() -> dict",
+                    "supports": self._supports,
+                }
+            )
             return
 
         if op == "LIST":
             path = _normalise_path(cmd.get("path", "/"))
 
             if not path:
-                self._error("LIST_BAD_PATH", extra={
-                    "path": cmd.get("path", "/"),
-                })
+                self._error(
+                    "LIST_BAD_PATH",
+                    extra={
+                        "path": cmd.get("path", "/"),
+                    },
+                )
                 return
 
-            self._notify_json({
-                "op": "LIST_BEGIN",
-                "path": path,
-            })
+            self._notify_json(
+                {
+                    "op": "LIST_BEGIN",
+                    "path": path,
+                }
+            )
 
             try:
-                self._notify_json({
-                    "op": "LIST_RESULT",
-                    "path": path,
-                    "items": _list_dir(path),
-                })
+                self._notify_json(
+                    {
+                        "op": "LIST_RESULT",
+                        "path": path,
+                        "items": _list_dir(path),
+                    }
+                )
             except Exception as e:
-                self._error("LIST_FAIL", str(e), {
-                    "path": path,
-                })
+                self._error(
+                    "LIST_FAIL",
+                    str(e),
+                    {
+                        "path": path,
+                    },
+                )
 
             return
 
@@ -1430,21 +1472,30 @@ class EvoDownloadManager:
                 return
 
             if not (_is_root_file(path) or _is_program_file(path)):
-                self._error("CRC32_ROOT_ONLY", extra={
-                    "path": path,
-                })
+                self._error(
+                    "CRC32_ROOT_ONLY",
+                    extra={
+                        "path": path,
+                    },
+                )
                 return
 
             try:
-                self._notify_json({
-                    "op": "CRC32_RESULT",
-                    "path": path,
-                    "crc32": _file_crc32(path),
-                })
+                self._notify_json(
+                    {
+                        "op": "CRC32_RESULT",
+                        "path": path,
+                        "crc32": _file_crc32(path),
+                    }
+                )
             except Exception as e:
-                self._error("CRC32_FAIL", str(e), {
-                    "path": path,
-                })
+                self._error(
+                    "CRC32_FAIL",
+                    str(e),
+                    {
+                        "path": path,
+                    },
+                )
 
             return
 
@@ -1454,9 +1505,12 @@ class EvoDownloadManager:
             ok, result = _validate_upload_path(path)
 
             if not ok:
-                self._error("RESUME_" + result, extra={
-                    "path": path,
-                })
+                self._error(
+                    "RESUME_" + result,
+                    extra={
+                        "path": path,
+                    },
+                )
                 return
 
             path = result
@@ -1464,34 +1518,40 @@ class EvoDownloadManager:
             st = _stat_path(tmp_path)
 
             if not st:
-                self._notify_json({
-                    "op": "RESUME_RESULT",
-                    "path": path,
-                    "tmp_path": tmp_path,
-                    "exists": False,
-                    "size": 0,
-                })
+                self._notify_json(
+                    {
+                        "op": "RESUME_RESULT",
+                        "path": path,
+                        "tmp_path": tmp_path,
+                        "exists": False,
+                        "size": 0,
+                    }
+                )
                 return
 
             size = int(st[6]) if len(st) > 6 else 0
 
-            self._notify_json({
-                "op": "RESUME_RESULT",
-                "path": path,
-                "tmp_path": tmp_path,
-                "exists": True,
-                "size": size,
-            })
+            self._notify_json(
+                {
+                    "op": "RESUME_RESULT",
+                    "path": path,
+                    "tmp_path": tmp_path,
+                    "exists": True,
+                    "size": size,
+                }
+            )
 
             return
 
         if op == "ABORT":
             reason = cmd.get("reason", "CLIENT_ABORT")
             self._abort_put(reason, notify=True, remove_tmp=True)
-            self._notify_json({
-                "op": "ABORT_OK",
-                "reason": reason,
-            })
+            self._notify_json(
+                {
+                    "op": "ABORT_OK",
+                    "reason": reason,
+                }
+            )
             return
 
         if op == "PUT_BEGIN":
@@ -1505,19 +1565,25 @@ class EvoDownloadManager:
             ok, result = _validate_upload_path(path)
 
             if not ok:
-                self._error("PUT_" + result, extra={
-                    "path": path,
-                    "hint": (
-                        "Use root .py files, or /programs/<name>/*.py when multiple_program_filesystem is true"
-                    ),
-                })
+                self._error(
+                    "PUT_" + result,
+                    extra={
+                        "path": path,
+                        "hint": (
+                            "Use root .py files, or /programs/<name>/*.py when multiple_program_filesystem is true"
+                        ),
+                    },
+                )
                 return
 
             if size < 0:
-                self._error("PUT_BEGIN_ARGS", extra={
-                    "path": path,
-                    "size": size,
-                })
+                self._error(
+                    "PUT_BEGIN_ARGS",
+                    extra={
+                        "path": path,
+                        "size": size,
+                    },
+                )
                 return
 
             path = result
@@ -1526,9 +1592,7 @@ class EvoDownloadManager:
             crc32_file = cmd.get("crc32", None)
 
             try:
-                self._put_expected_crc32 = (
-                    int(crc32_file) if crc32_file is not None else None
-                )
+                self._put_expected_crc32 = int(crc32_file) if crc32_file is not None else None
             except Exception:
                 self._put_expected_crc32 = None
 
@@ -1562,41 +1626,46 @@ class EvoDownloadManager:
                 self._put_received = offset
                 self._put_last_ack_seq = -1
 
-                self._notify_json({
-                    "op": "PUT_READY",
-                    "path": path,
-                    "tmp_path": tmp_path,
-                    "offset": offset,
-                    "data_payload_size": self._data_payload_size(),
-                    "mtu_size": self._att_payload,
-                    "crc32_chunks": self._put_crc32_chunks,
-                    "safe_write": True,
-                    "root_only": not _programs_enabled(),
-                    "py_only": True,
-                    "multiple_program_filesystem": _programs_enabled(),
-                })
+                self._notify_json(
+                    {
+                        "op": "PUT_READY",
+                        "path": path,
+                        "tmp_path": tmp_path,
+                        "offset": offset,
+                        "data_payload_size": self._data_payload_size(),
+                        "mtu_size": self._att_payload,
+                        "crc32_chunks": self._put_crc32_chunks,
+                        "safe_write": True,
+                        "root_only": not _programs_enabled(),
+                        "py_only": True,
+                        "multiple_program_filesystem": _programs_enabled(),
+                    }
+                )
 
             except Exception as e:
                 self._abort_put("PUT_OPEN_FAIL", notify=False, remove_tmp=False)
-                self._error("PUT_OPEN_FAIL", str(e), {
-                    "path": path,
-                    "tmp_path": tmp_path,
-                })
+                self._error(
+                    "PUT_OPEN_FAIL",
+                    str(e),
+                    {
+                        "path": path,
+                        "tmp_path": tmp_path,
+                    },
+                )
 
             return
 
         if op == "PUT_END":
             path = _normalise_path(cmd.get("path", self._put_path))
 
-            if (
-                not self._put_active
-                or self._put_fp is None
-                or path != self._put_path
-            ):
-                self._error("PUT_END_NOACTIVE", extra={
-                    "path": path,
-                    "active": self._put_active,
-                })
+            if not self._put_active or self._put_fp is None or path != self._put_path:
+                self._error(
+                    "PUT_END_NOACTIVE",
+                    extra={
+                        "path": path,
+                        "active": self._put_active,
+                    },
+                )
                 return
 
             try:
@@ -1614,11 +1683,14 @@ class EvoDownloadManager:
                 self._put_fp = None
 
                 if self._put_received != self._put_size:
-                    self._error("PUT_SIZE_MISMATCH", extra={
-                        "path": self._put_path,
-                        "received": self._put_received,
-                        "expected": self._put_size,
-                    })
+                    self._error(
+                        "PUT_SIZE_MISMATCH",
+                        extra={
+                            "path": self._put_path,
+                            "received": self._put_received,
+                            "expected": self._put_size,
+                        },
+                    )
                     self._abort_put("SIZE_MISMATCH", notify=True, remove_tmp=False)
                     return
 
@@ -1627,11 +1699,14 @@ class EvoDownloadManager:
                     want = self._put_expected_crc32 & 0xFFFFFFFF
 
                     if got != want:
-                        self._error("PUT_CRC_MISMATCH", extra={
-                            "path": self._put_path,
-                            "got": got,
-                            "want": want,
-                        })
+                        self._error(
+                            "PUT_CRC_MISMATCH",
+                            extra={
+                                "path": self._put_path,
+                                "got": got,
+                                "want": want,
+                            },
+                        )
                         self._abort_put("CRC_MISMATCH", notify=True, remove_tmp=True)
                         return
 
@@ -1651,21 +1726,27 @@ class EvoDownloadManager:
                 self._put_expected_crc32 = None
                 self._put_crc32_chunks = False
 
-                self._notify_json({
-                    "op": "PUT_OK",
-                    "path": final_path,
-                    "size": final_size,
-                    "safe_write": True,
-                    "reset_required": True,
-                    "is_main": final_path == "/main.py",
-                    "is_boot": final_path == "/boot.py",
-                })
+                self._notify_json(
+                    {
+                        "op": "PUT_OK",
+                        "path": final_path,
+                        "size": final_size,
+                        "safe_write": True,
+                        "reset_required": True,
+                        "is_main": final_path == "/main.py",
+                        "is_boot": final_path == "/boot.py",
+                    }
+                )
 
             except Exception as e:
                 self._abort_put("PUT_END_FAIL", notify=True, remove_tmp=False)
-                self._error("PUT_END_FAIL", str(e), {
-                    "path": path,
-                })
+                self._error(
+                    "PUT_END_FAIL",
+                    str(e),
+                    {
+                        "path": path,
+                    },
+                )
 
             return
 
@@ -1676,10 +1757,12 @@ class EvoDownloadManager:
             # downloaded program has run. Default to a full board reset after
             # uploads so each run starts like the first run after flashing.
             mode = cmd.get("mode", "hard")
-            self._notify_json({
-                "op": "RESETTING",
-                "mode": mode,
-            })
+            self._notify_json(
+                {
+                    "op": "RESETTING",
+                    "mode": mode,
+                }
+            )
             utime.sleep_ms(80)
 
             if mode == "hard":
@@ -1706,14 +1789,20 @@ class EvoDownloadManager:
             return
 
         if op == "RUN":
-            self._error("RUN_DISABLED", extra={
-                "hint": "Upload /main.py and send RESET instead",
-            })
+            self._error(
+                "RUN_DISABLED",
+                extra={
+                    "hint": "Upload /main.py and send RESET instead",
+                },
+            )
             return
 
-        self._error("UNKNOWN_OP", extra={
-            "op": op,
-        })
+        self._error(
+            "UNKNOWN_OP",
+            extra={
+                "op": op,
+            },
+        )
 
     # -------------------------------------------------------------------------
     # PUT abort
@@ -1747,13 +1836,15 @@ class EvoDownloadManager:
         self._put_crc32_chunks = False
 
         if notify and was_active:
-            self._notify_json({
-                "op": "PUT_ABORTED",
-                "reason": str(reason),
-                "path": old_path,
-                "tmp_path": old_tmp,
-                "tmp_removed": bool(remove_tmp),
-            })
+            self._notify_json(
+                {
+                    "op": "PUT_ABORTED",
+                    "reason": str(reason),
+                    "path": old_path,
+                    "tmp_path": old_tmp,
+                    "tmp_removed": bool(remove_tmp),
+                }
+            )
 
     # -------------------------------------------------------------------------
     # Sensor commands
@@ -1773,19 +1864,23 @@ class EvoDownloadManager:
             except Exception as e:
                 error = _safe_str_preview(e, 80)
 
-            sensors.append({
-                "name": name,
-                "module": module_name,
-                "class": class_name,
-                "available": available,
-                "read_contract": "read() -> dict",
-                "error": error,
-            })
+            sensors.append(
+                {
+                    "name": name,
+                    "module": module_name,
+                    "class": class_name,
+                    "available": available,
+                    "read_contract": "read() -> dict",
+                    "error": error,
+                }
+            )
 
-        self._notify_json({
-            "op": "SENSOR_LIST_RESULT",
-            "sensors": sensors,
-        })
+        self._notify_json(
+            {
+                "op": "SENSOR_LIST_RESULT",
+                "sensors": sensors,
+            }
+        )
 
     def _sensor_read_once(self, cmd):
         if not self._sensor_streaming_enabled:
@@ -1805,21 +1900,27 @@ class EvoDownloadManager:
             obj = _construct_sensor(sensor, port, options)
             data = _read_sensor(sensor, obj)
 
-            self._notify_json({
-                "op": "SENSOR_DATA",
-                "mode": "read",
-                "stream_id": stream_id,
-                "sensor": sensor,
-                "port": port,
-                "time_ms": utime.ticks_ms(),
-                "data": data,
-            })
+            self._notify_json(
+                {
+                    "op": "SENSOR_DATA",
+                    "mode": "read",
+                    "stream_id": stream_id,
+                    "sensor": sensor,
+                    "port": port,
+                    "time_ms": utime.ticks_ms(),
+                    "data": data,
+                }
+            )
 
         except Exception as e:
-            self._error("SENSOR_READ_FAIL", str(e), {
-                "sensor": sensor,
-                "port": port,
-            })
+            self._error(
+                "SENSOR_READ_FAIL",
+                str(e),
+                {
+                    "sensor": sensor,
+                    "port": port,
+                },
+            )
 
     def _sensor_stream_start(self, cmd):
         if not self._sensor_streaming_enabled:
@@ -1862,20 +1963,26 @@ class EvoDownloadManager:
 
             self._ensure_sensor_timer()
 
-            self._notify_json({
-                "op": "SENSOR_STREAM_STARTED",
-                "stream_id": stream_id,
-                "sensor": sensor,
-                "port": port,
-                "interval_ms": interval_ms,
-                "first_data": test_data,
-            })
+            self._notify_json(
+                {
+                    "op": "SENSOR_STREAM_STARTED",
+                    "stream_id": stream_id,
+                    "sensor": sensor,
+                    "port": port,
+                    "interval_ms": interval_ms,
+                    "first_data": test_data,
+                }
+            )
 
         except Exception as e:
-            self._error("SENSOR_STREAM_START_FAIL", str(e), {
-                "sensor": sensor,
-                "port": port,
-            })
+            self._error(
+                "SENSOR_STREAM_START_FAIL",
+                str(e),
+                {
+                    "sensor": sensor,
+                    "port": port,
+                },
+            )
 
     def _sensor_stream_stop(self, cmd=None):
         cmd = cmd or {}
@@ -1889,21 +1996,25 @@ class EvoDownloadManager:
             except Exception:
                 pass
 
-            self._notify_json({
-                "op": "SENSOR_STREAM_STOPPED",
-                "stream_id": stream_id,
-                "existed": existed,
-            })
+            self._notify_json(
+                {
+                    "op": "SENSOR_STREAM_STOPPED",
+                    "stream_id": stream_id,
+                    "existed": existed,
+                }
+            )
 
         else:
             count = len(self._sensor_streams)
             self._sensor_streams = {}
 
-            self._notify_json({
-                "op": "SENSOR_STREAM_STOPPED",
-                "all": True,
-                "count": count,
-            })
+            self._notify_json(
+                {
+                    "op": "SENSOR_STREAM_STOPPED",
+                    "all": True,
+                    "count": count,
+                }
+            )
 
         if not self._sensor_streams:
             self._stop_sensor_timer()
@@ -1971,26 +2082,32 @@ class EvoDownloadManager:
                 st["seq"] += 1
                 st["errors"] = 0
 
-                self._notify_json({
-                    "op": "SENSOR_DATA",
-                    "mode": "stream",
-                    "stream_id": stream_id,
-                    "sensor": st["sensor"],
-                    "port": st["port"],
-                    "seq": st["seq"],
-                    "time_ms": now,
-                    "data": data,
-                })
+                self._notify_json(
+                    {
+                        "op": "SENSOR_DATA",
+                        "mode": "stream",
+                        "stream_id": stream_id,
+                        "sensor": st["sensor"],
+                        "port": st["port"],
+                        "seq": st["seq"],
+                        "time_ms": now,
+                        "data": data,
+                    }
+                )
 
             except Exception as e:
                 st["errors"] += 1
 
-                self._error("SENSOR_STREAM_READ_FAIL", str(e), {
-                    "stream_id": stream_id,
-                    "sensor": st["sensor"],
-                    "port": st["port"],
-                    "errors": st["errors"],
-                })
+                self._error(
+                    "SENSOR_STREAM_READ_FAIL",
+                    str(e),
+                    {
+                        "stream_id": stream_id,
+                        "sensor": st["sensor"],
+                        "port": st["port"],
+                        "errors": st["errors"],
+                    },
+                )
 
                 if st["errors"] >= 5:
                     try:
@@ -1998,11 +2115,13 @@ class EvoDownloadManager:
                     except Exception:
                         pass
 
-                    self._notify_json({
-                        "op": "SENSOR_STREAM_STOPPED",
-                        "stream_id": stream_id,
-                        "reason": "READ_FAIL",
-                    })
+                    self._notify_json(
+                        {
+                            "op": "SENSOR_STREAM_STOPPED",
+                            "stream_id": stream_id,
+                            "reason": "READ_FAIL",
+                        }
+                    )
 
         if not self._sensor_streams:
             self._stop_sensor_timer()
@@ -2011,6 +2130,7 @@ class EvoDownloadManager:
 # ============================================================================
 # Public API
 # ============================================================================
+
 
 def start(
     name=None,
@@ -2028,10 +2148,12 @@ def start(
         name = cfg.get("name", _DEFAULT_ROOT_CFG["name"])
 
     if adv_interval_us is None:
-        adv_interval_us = int(cfg.get(
-            "adv_interval_us",
-            _DEFAULT_BLE_DOWNLOAD_CFG["adv_interval_us"],
-        ))
+        adv_interval_us = int(
+            cfg.get(
+                "adv_interval_us",
+                _DEFAULT_BLE_DOWNLOAD_CFG["adv_interval_us"],
+            )
+        )
 
     if debug is None:
         debug = bool(cfg.get("debug", _DEFAULT_BLE_DOWNLOAD_CFG["debug"]))
@@ -2040,16 +2162,20 @@ def start(
         ack_every = int(cfg.get("ack_every", _DEFAULT_BLE_DOWNLOAD_CFG["ack_every"]))
 
     if sensor_streaming is None:
-        sensor_streaming = bool(cfg.get(
-            "sensor_streaming",
-            _DEFAULT_BLE_DOWNLOAD_CFG["sensor_streaming"],
-        ))
+        sensor_streaming = bool(
+            cfg.get(
+                "sensor_streaming",
+                _DEFAULT_BLE_DOWNLOAD_CFG["sensor_streaming"],
+            )
+        )
 
     if sensor_tick_ms is None:
-        sensor_tick_ms = int(cfg.get(
-            "sensor_tick_ms",
-            _DEFAULT_BLE_DOWNLOAD_CFG["sensor_tick_ms"],
-        ))
+        sensor_tick_ms = int(
+            cfg.get(
+                "sensor_tick_ms",
+                _DEFAULT_BLE_DOWNLOAD_CFG["sensor_tick_ms"],
+            )
+        )
 
     if _service_instance is None:
         _service_instance = EvoDownloadManager(
@@ -2154,22 +2280,15 @@ def status():
         "sensor_streaming": cfg.get("sensor_streaming", True),
         "sensor_tick_ms": cfg.get("sensor_tick_ms", 50),
         "sensor_stream_count": (
-            len(_service_instance._sensor_streams)
-            if _service_instance is not None
-            else 0
+            len(_service_instance._sensor_streams) if _service_instance is not None else 0
         ),
         "debug": cfg.get("debug", False),
         "running": _service_instance is not None,
         "connected": (
-            _service_instance is not None
-            and _service_instance._conn_handle is not None
+            _service_instance is not None and _service_instance._conn_handle is not None
         ),
         "service": "EvoDownloadManager",
-        "mode": (
-            "multiple_program_filesystem"
-            if multi["supported"]
-            else "root_main_py"
-        ),
+        "mode": ("multiple_program_filesystem" if multi["supported"] else "root_main_py"),
         "console_mode": "always_on_explicit_write",
         "commands": [
             "HELLO",

@@ -25,7 +25,7 @@ MP_REGISTER_ROOT_POINTER(mp_obj_t evo_pwm_singleton);
 static int s_pca9685_freq_hz = 0; // 0 means unknown.
 
 static mp_machine_i2c_p_t *get_i2c_proto(mp_obj_t i2c) {
-    return (mp_machine_i2c_p_t*)MP_OBJ_TYPE_GET_SLOT(mp_obj_get_type(i2c), protocol);
+    return (mp_machine_i2c_p_t *)MP_OBJ_TYPE_GET_SLOT(mp_obj_get_type(i2c), protocol);
 }
 
 static void i2c_writeto_mem(mp_obj_t i2c, uint16_t addr, uint8_t memaddr, const uint8_t *buf, size_t len) {
@@ -100,8 +100,12 @@ void evo_pwm_set_freq(evo_pwm_obj_t *pwm, int hz) {
     }
 
     int prescale = (int)(25000000.0f / 4096.0f / (float)hz + 0.5f);
-    if (prescale < 3) prescale = 3;
-    if (prescale > 255) prescale = 255;
+    if (prescale < 3) {
+        prescale = 3;
+    }
+    if (prescale > 255) {
+        prescale = 255;
+    }
 
     uint8_t old_mode = i2c_readfrom_mem_u8(pwm->i2c_obj, pwm->addr, PCA9685_MODE1);
 
@@ -196,8 +200,8 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(evo_pwm_freq_obj, 1, 2, evo_pwm_freq)
 
 static mp_obj_t evo_pwm_pwm(size_t n_args, const mp_obj_t *args) {
     evo_pwm_obj_t *self = MP_OBJ_TO_PTR(args[0]);
-    int ch  = mp_obj_get_int(args[1]);
-    int on  = mp_obj_get_int(args[2]);
+    int ch = mp_obj_get_int(args[1]);
+    int on = mp_obj_get_int(args[2]);
     int off = mp_obj_get_int(args[3]);
 
     if (ch < 0 || ch > 15) {
@@ -224,4 +228,4 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_TYPE_FLAG_NONE,
     make_new, evo_pwm_make_new,
     locals_dict, &evo_pwm_locals_dict
-);
+    );

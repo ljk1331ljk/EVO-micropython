@@ -23,6 +23,7 @@ class I2CDevice:
 
         self._initialized = True
         self.name = name
+        self.busy = False
 
         if name == "I2CA":
             self.i2c = pins.I2CA
@@ -44,10 +45,7 @@ class I2CDevice:
             return
 
         if self.current_channel != channel:
-            self.i2c.writeto(
-                self.multiplexer_address,
-                bytes([1 << channel])
-            )
+            self.i2c.writeto(self.multiplexer_address, bytes([1 << channel]))
 
             self.current_channel = channel
 
@@ -66,31 +64,47 @@ class I2CDevice:
 
     @micropython.native
     def writeto(self, channel, address, data):
-        if self.has_multiplexer:
-            self.switch_channel(channel)
+        self.busy = True
+        try:
+            if self.has_multiplexer:
+                self.switch_channel(channel)
 
-        self.i2c.writeto(address, data)
+            self.i2c.writeto(address, data)
+        finally:
+            self.busy = False
 
     @micropython.native
     def readfrom(self, channel, address, nbytes):
-        if self.has_multiplexer:
-            self.switch_channel(channel)
+        self.busy = True
+        try:
+            if self.has_multiplexer:
+                self.switch_channel(channel)
 
-        return self.i2c.readfrom(address, nbytes)
+            return self.i2c.readfrom(address, nbytes)
+        finally:
+            self.busy = False
 
     @micropython.native
     def readfrom_mem(self, channel, address, memaddr, nbytes):
-        if self.has_multiplexer:
-            self.switch_channel(channel)
+        self.busy = True
+        try:
+            if self.has_multiplexer:
+                self.switch_channel(channel)
 
-        return self.i2c.readfrom_mem(address, memaddr, nbytes)
+            return self.i2c.readfrom_mem(address, memaddr, nbytes)
+        finally:
+            self.busy = False
 
     @micropython.native
     def writeto_mem(self, channel, address, memaddr, data):
-        if self.has_multiplexer:
-            self.switch_channel(channel)
+        self.busy = True
+        try:
+            if self.has_multiplexer:
+                self.switch_channel(channel)
 
-        self.i2c.writeto_mem(address, memaddr, data)
+            self.i2c.writeto_mem(address, memaddr, data)
+        finally:
+            self.busy = False
 
 
 I2CA = I2CDevice("I2CA")

@@ -9,10 +9,16 @@ set(EVOX1E_SOURCES
     ${EVOX1E_DIR}/evo_motorpair.c
     ${EVOX1E_DIR}/evo_linetrace.c
     ${EVOX1E_DIR}/evo_mecanum.c
+    # EvolutionX1E V4.0. Empty unless the board sets MICROPY_HW_EVO_RP2354.
+    ${EVOX1E_DIR}/evo_v4/mod_evo_v4.c
+    ${EVOX1E_DIR}/evo_v4/evo_v4_api.cpp
+    ${EVOX1E_DIR}/evo_v4/evo_v4_link.cpp
+    ${EVOX1E_DIR}/evo_v4/evo_v4_motion.cpp
 )
 
 set(EVOX1E_INCLUDES
     ${EVOX1E_DIR}
+    ${EVOX1E_DIR}/evo_v4
 )
 
 list(APPEND MICROPY_SOURCE_LIB ${EVOX1E_SOURCES})
