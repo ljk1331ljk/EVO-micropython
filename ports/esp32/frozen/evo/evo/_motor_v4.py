@@ -456,10 +456,14 @@ class EvoMotorPair:
             self._gyro_timer.deinit()
             self._gyro_timer = None
 
-    # ---- power mode, as on the older EvoMotorPair
+    # ---- as on the older EvoMotorPair: move() takes speeds in deg/s
 
-    def move(self, left_power, right_power):
+    def moveSpeed(self, left_speed, right_speed):
+        self.left_motor.runSpeed(left_speed)
+        self.right_motor.runSpeed(right_speed)
+
+    move = moveSpeed
+
+    def movePower(self, left_power, right_power):
         self.left_motor.run(left_power)
         self.right_motor.run(right_power)
-
-    movePower = move

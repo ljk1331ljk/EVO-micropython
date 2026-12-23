@@ -379,10 +379,17 @@ class EvoMotorPair:
         self.left_motor.run_speed((speed + side) * k)
         self.right_motor.run_speed((speed - side) * k)
 
-    def move(self, left_power, right_power):
+    def moveSpeed(self, left_speed, right_speed):
         self.left_motor._cancel()
         self.right_motor._cancel()
-        self._pair.move(left_power, right_power)
+        self._pair.moveSpeed(left_speed, right_speed)
+
+    move = moveSpeed
+
+    def movePower(self, left_power, right_power):
+        self.left_motor._cancel()
+        self.right_motor._cancel()
+        self._pair.movePower(left_power, right_power)
 
     def stop(self, then=Stop.COAST):
         self.left_motor._cancel()
