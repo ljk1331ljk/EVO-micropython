@@ -1,0 +1,61 @@
+name: EVO firmware build
+
+# Builds every board in the release matrix, so that a change is compiled before
+# it is merged and can be flashed to a robot for testing. It publishes nothing.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Keep in step with firmware_release.yml.
+  IDF_NEWEST_VER: "v5.5.1"
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: matrix
+        run: echo "matrix=$(jq -c '{include: .}' .github/firmware-release-matrix.json)" >> "${GITHUB_OUTPUT}"
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/setup_esp32
+        with:
+          idf_ver: ${{ env.IDF_NEWEST_VER }}
+          ccache_key: evo-build-${{ matrix.board }}
+      - name: Build firmware
+        env:
+          BOARD: ${{ matrix.board }}
+          VARIANT: ${{ matrix.variant }}
+          MODULES: ${{ matrix.user_c_modules }}
+          MANIFEST: ${{ matrix.frozen_manifest }}
+        run: |
+          set -euo pipefail
+          make -j2 -C mpy-cross
+          source ./esp-idf/export.sh
+          args=(BOARD="$BOARD" BOARD_VARIANT="$VARIANT" BUILD="$RUNNER_TEMP/fw"
+                USER_C_MODULES="$PWD/$MODULES" FROZEN_MANIFEST="$PWD/$MANIFEST")
+          make -j2 -C ports/esp32 "${args[@]}" submodules
+          make -j2 -C ports/esp32 "${args[@]}"
+          mkdir dist
+          cp "$RUNNER_TEMP/fw/bootloader/bootloader.bin" "$RUNNER_TEMP/fw/partition_table/partition-table.bin" \
+             "$RUNNER_TEMP/fw/micropython.bin" dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-firmware-${{ matrix.board }}
+          path: dist/*
+          if-no-files-found: error

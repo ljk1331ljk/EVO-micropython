@@ -1,0 +1,51 @@
+# Releasing EVO firmware
+
+Users get firmware from GitHub releases and the firmware page on GitHub Pages.
+Pushing a tag that starts with `v` publishes one (`.github/workflows/firmware_release.yml`).
+Nothing else in this process publishes anything.
+
+## Steps
+
+1. **Change on a branch** and open a pull request to `master`.
+2. **Automatic build check.** `EVO firmware build` compiles every board in
+   `.github/firmware-release-matrix.json` and keeps the files as artifacts.
+3. **Robot test.** Download `test-firmware-<BOARD>` from the pull request's
+   checks, flash it and run the checklist below. Do not merge before it passes.
+
+       esptool.py --chip esp32s3 write_flash 0x0 bootloader.bin \
+           0x8000 partition-table.bin 0x10000 micropython.bin
+
+4. **Merge** to `master`.
+5. **Beta release**, for people who opt in:
+
+       git tag vX.Y.Z-beta.N origin/master && git push origin vX.Y.Z-beta.N
+
+6. **Stable release**, once the beta has held up:
+
+       git tag vX.Y.Z origin/master && git push origin vX.Y.Z
+
+7. **Documentation.** Merge the matching pull request in
+   `Evo-micropython-documentation` at the stable release.
+
+Raise the first number for changes that break existing programs.
+
+## Robot test checklist
+
+For each board that the change can affect:
+
+- [ ] It boots, and `from evo import *` works.
+- [ ] Each motor turns the right way with `run()`, and `angle()` counts up going forward.
+- [ ] `run_angle()` and `run_target()` stop on target.
+- [ ] `EvoMotorPair`: `straight(500)`, `turn(90)` and `turn(-90)` match a tape and protractor.
+- [ ] Servos, buttons, light, speaker, screen, battery voltage and the sensors you use respond.
+- [ ] Ctrl-C and a soft reset stop the motors.
+- [ ] Uploading a program over USB and Bluetooth still works.
+
+The EvolutionX1E V4.0 also needs RP2354B firmware 1.3 or newer.
+
+## Warnings
+
+- Running `Firmware release` by hand (workflow_dispatch) on a branch publishes a
+  **stable** release and moves `latest`. Use tags only.
+- Do not copy upstream MicroPython tags into this repository: their names start
+  with `v`, the same as release tags.

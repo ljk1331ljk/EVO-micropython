@@ -21,6 +21,9 @@ jobs:
     - uses: actions/setup-python@v6
     - name: Install build tools
       run: pip install build
+    - name: Fetch version tags from upstream MicroPython
+      # A fork may not have them. They stay on the runner and are not pushed.
+      run: git fetch --quiet https://github.com/micropython/micropython.git 'refs/tags/v1.*:refs/tags/v1.*'
     - name: Build mpremote wheel
       run: |
         if ! git rev-parse --verify -q v1.23.0 >/dev/null; then
