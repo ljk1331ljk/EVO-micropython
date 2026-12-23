@@ -5,18 +5,31 @@ import time
 
 def wait(ms):
     """Wait for ``ms`` milliseconds."""
-
-    return time.sleep_ms(ms)
+    time.sleep_ms(int(ms))
 
 
 class StopWatch:
-    """Simple millisecond stopwatch."""
+    """Measures time in milliseconds."""
 
     def __init__(self):
-        self.reset()
-
-    def reset(self):
         self._start = time.ticks_ms()
+        self._stopped = None
 
     def time(self):
+        if self._stopped is not None:
+            return self._stopped
         return time.ticks_diff(time.ticks_ms(), self._start)
+
+    def pause(self):
+        self._stopped = self.time()
+
+    def resume(self):
+        if self._stopped is not None:
+            self._start = time.ticks_add(time.ticks_ms(), -self._stopped)
+            self._stopped = None
+
+    def reset(self):
+        """Back to 0. Keeps running or stays paused."""
+        self._start = time.ticks_ms()
+        if self._stopped is not None:
+            self._stopped = 0

@@ -36,55 +36,55 @@ import ustruct
 # ---------------------------------------------------------
 # PCA9685 registers
 # ---------------------------------------------------------
-_MODE1         = const(0x00)
-_MODE2         = const(0x01)
-_SUBADR1       = const(0x02)
-_SUBADR2       = const(0x03)
-_SUBADR3       = const(0x04)
-_PRESCALE      = const(0xFE)
+_MODE1 = const(0x00)
+_MODE2 = const(0x01)
+_SUBADR1 = const(0x02)
+_SUBADR2 = const(0x03)
+_SUBADR3 = const(0x04)
+_PRESCALE = const(0xFE)
 
-_LED0_ON_L     = const(0x06)
-_LED0_ON_H     = const(0x07)
-_LED0_OFF_L    = const(0x08)
-_LED0_OFF_H    = const(0x09)
+_LED0_ON_L = const(0x06)
+_LED0_ON_H = const(0x07)
+_LED0_OFF_L = const(0x08)
+_LED0_OFF_H = const(0x09)
 
-_ALL_LED_ON_L  = const(0xFA)
-_ALL_LED_ON_H  = const(0xFB)
+_ALL_LED_ON_L = const(0xFA)
+_ALL_LED_ON_H = const(0xFB)
 _ALL_LED_OFF_L = const(0xFC)
 _ALL_LED_OFF_H = const(0xFD)
 
 # MODE1 bits
 _RESTART = const(0x80)
-_EXTCLK  = const(0x40)
-_AI      = const(0x20)
-_SLEEP   = const(0x10)
+_EXTCLK = const(0x40)
+_AI = const(0x20)
+_SLEEP = const(0x10)
 _ALLCALL = const(0x01)
 
 # MODE2 bits
-_OUTDRV  = const(0x04)
+_OUTDRV = const(0x04)
 
 # defaults
-_DEFAULT_ADDR          = const(0x40)
-_DEFAULT_FREQ          = const(100)
-_OSC_CLOCK             = const(25000000)
-_PWM_STEPS             = const(4096)
+_DEFAULT_ADDR = const(0x40)
+_DEFAULT_FREQ = const(100)
+_OSC_CLOCK = const(25000000)
+_PWM_STEPS = const(4096)
 
-_DEFAULT_MIN_PULSE_US  = const(500)
-_DEFAULT_MAX_PULSE_US  = const(2500)
-_DEFAULT_MIN_ANGLE     = const(0)
-_DEFAULT_MAX_ANGLE     = const(180)
+_DEFAULT_MIN_PULSE_US = const(500)
+_DEFAULT_MAX_PULSE_US = const(2500)
+_DEFAULT_MIN_ANGLE = const(0)
+_DEFAULT_MAX_ANGLE = const(180)
 
 # public channel constants
-CH0  = const(0)
-CH1  = const(1)
-CH2  = const(2)
-CH3  = const(3)
-CH4  = const(4)
-CH5  = const(5)
-CH6  = const(6)
-CH7  = const(7)
-CH8  = const(8)
-CH9  = const(9)
+CH0 = const(0)
+CH1 = const(1)
+CH2 = const(2)
+CH3 = const(3)
+CH4 = const(4)
+CH5 = const(5)
+CH6 = const(6)
+CH7 = const(7)
+CH8 = const(8)
+CH9 = const(9)
 CH10 = const(10)
 CH11 = const(11)
 CH12 = const(12)
@@ -361,13 +361,19 @@ if __name__ == "__main__":
 
     while True:
         pwm.setAngle(CH0, 0)
-        print("CH0:", pwm.getChannelPulseRange(CH0), pwm.getChannelAngleRange(CH0), pwm.getPulse(CH0))
+        print(
+            "CH0:", pwm.getChannelPulseRange(CH0), pwm.getChannelAngleRange(CH0), pwm.getPulse(CH0)
+        )
         time.sleep_ms(1000)
 
         pwm.setAngle(CH0, 90)
-        print("CH0:", pwm.getChannelPulseRange(CH0), pwm.getChannelAngleRange(CH0), pwm.getPulse(CH0))
+        print(
+            "CH0:", pwm.getChannelPulseRange(CH0), pwm.getChannelAngleRange(CH0), pwm.getPulse(CH0)
+        )
         time.sleep_ms(1000)
 
         pwm.setAngle(CH0, 180)
-        print("CH0:", pwm.getChannelPulseRange(CH0), pwm.getChannelAngleRange(CH0), pwm.getPulse(CH0))
+        print(
+            "CH0:", pwm.getChannelPulseRange(CH0), pwm.getChannelAngleRange(CH0), pwm.getPulse(CH0)
+        )
         time.sleep_ms(1000)

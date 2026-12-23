@@ -94,7 +94,7 @@ def _decode_name(adv_data):
         t = adv_data[i + 1]
         if t in (0x08, 0x09):
             try:
-                return adv_data[i + 2:i + 1 + l].decode()
+                return adv_data[i + 2 : i + 1 + l].decode()
             except Exception:
                 return ""
         i += 1 + l
@@ -110,10 +110,10 @@ def _adv_has_uuid16(adv_data, uuid16):
             break
         t = adv_data[i + 1]
         if t in (0x02, 0x03):
-            field = adv_data[i + 2:i + 1 + l]
+            field = adv_data[i + 2 : i + 1 + l]
             for j in range(0, len(field), 2):
                 if j + 2 <= len(field):
-                    u = struct.unpack("<H", field[j:j + 2])[0]
+                    u = struct.unpack("<H", field[j : j + 2])[0]
                     if u == uuid16:
                         return True
         i += 1 + l
@@ -335,7 +335,12 @@ class EvoGameController:
                     self._ble.gap_scan(None)
                 except Exception:
                     pass
-                self._log("Connecting to best scan result:", self._best_addr_type, self._best_addr, self._best_name)
+                self._log(
+                    "Connecting to best scan result:",
+                    self._best_addr_type,
+                    self._best_addr,
+                    self._best_name,
+                )
                 try:
                     self._ble.gap_connect(self._best_addr_type, self._best_addr)
                 except Exception as e:
@@ -369,7 +374,9 @@ class EvoGameController:
                     self._last_error = "hid_service_not_found"
                     self._phase = _PHASE_FAILED
                     return False
-                self._ble.gattc_discover_characteristics(self._conn_handle, self._svc_start, self._svc_end)
+                self._ble.gattc_discover_characteristics(
+                    self._conn_handle, self._svc_start, self._svc_end
+                )
                 self._phase = _PHASE_DISCOVER_CHARS
                 self._set_deadline(5000)
                 return False
@@ -385,7 +392,9 @@ class EvoGameController:
                     self._last_error = "report_char_not_found"
                     self._phase = _PHASE_FAILED
                     return False
-                self._ble.gattc_discover_descriptors(self._conn_handle, self._svc_start, self._svc_end)
+                self._ble.gattc_discover_descriptors(
+                    self._conn_handle, self._svc_start, self._svc_end
+                )
                 self._phase = _PHASE_DISCOVER_DESCS
                 self._set_deadline(5000)
                 return False
@@ -400,7 +409,9 @@ class EvoGameController:
                 if self._proto_value_handle is not None:
                     self._write_done = False
                     try:
-                        self._ble.gattc_write(self._conn_handle, self._proto_value_handle, b"\x01", 1)
+                        self._ble.gattc_write(
+                            self._conn_handle, self._proto_value_handle, b"\x01", 1
+                        )
                     except Exception as e:
                         self._last_error = "proto_write:%s" % e
                         self._phase = _PHASE_FAILED
@@ -416,7 +427,9 @@ class EvoGameController:
 
                 self._write_done = False
                 try:
-                    self._ble.gattc_write(self._conn_handle, self._report_cccd_handle, b"\x01\x00", 1)
+                    self._ble.gattc_write(
+                        self._conn_handle, self._report_cccd_handle, b"\x01\x00", 1
+                    )
                 except Exception as e:
                     self._last_error = "cccd_write:%s" % e
                     self._phase = _PHASE_FAILED
@@ -438,7 +451,9 @@ class EvoGameController:
                     return False
                 self._write_done = False
                 try:
-                    self._ble.gattc_write(self._conn_handle, self._report_cccd_handle, b"\x01\x00", 1)
+                    self._ble.gattc_write(
+                        self._conn_handle, self._report_cccd_handle, b"\x01\x00", 1
+                    )
                 except Exception as e:
                     self._last_error = "cccd_write:%s" % e
                     self._phase = _PHASE_FAILED
@@ -451,7 +466,9 @@ class EvoGameController:
                 if self._report_cccd_handle is not None:
                     self._write_done = False
                     try:
-                        self._ble.gattc_write(self._conn_handle, self._report_cccd_handle, b"\x01\x00", 1)
+                        self._ble.gattc_write(
+                            self._conn_handle, self._report_cccd_handle, b"\x01\x00", 1
+                        )
                     except Exception as e:
                         self._last_error = "cccd_write:%s" % e
                         self._phase = _PHASE_FAILED

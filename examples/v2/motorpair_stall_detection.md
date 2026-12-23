@@ -1,7 +1,7 @@
 # Motor-pair stall detection
 
 Blocking `EvoMotorPair` movements (`moveDegrees` / `runDegrees`, `moveTime`,
-`straight`, and `turn`, including IMU modes) stop if either commanded wheel's
+the gyro-steered `straight` and `turn`) stop if either commanded wheel's
 raw encoder count has not changed for the stall timeout. The default is 1000 ms.
 Each movement starts fresh timers; each observed encoder count change resets
 that wheel's timer. A wheel requested at zero power is ignored during pivots.

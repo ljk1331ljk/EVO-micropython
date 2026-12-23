@@ -5,20 +5,20 @@ import ustruct
 import math
 
 
-_BNO055_CHIP_ID_ADDR      = const(0x00)
-_BNO055_PAGE_ID_ADDR      = const(0x07)
-_BNO055_EULER_H_LSB_ADDR  = const(0x1A)
-_BNO055_UNIT_SEL_ADDR     = const(0x3B)
-_BNO055_OPR_MODE_ADDR     = const(0x3D)
-_BNO055_PWR_MODE_ADDR     = const(0x3E)
-_BNO055_SYS_TRIGGER_ADDR  = const(0x3F)
+_BNO055_CHIP_ID_ADDR = const(0x00)
+_BNO055_PAGE_ID_ADDR = const(0x07)
+_BNO055_EULER_H_LSB_ADDR = const(0x1A)
+_BNO055_UNIT_SEL_ADDR = const(0x3B)
+_BNO055_OPR_MODE_ADDR = const(0x3D)
+_BNO055_PWR_MODE_ADDR = const(0x3E)
+_BNO055_SYS_TRIGGER_ADDR = const(0x3F)
 
 _BNO055_ID = const(0xA0)
 
 _POWER_MODE_NORMAL = const(0x00)
 
 _OPERATION_MODE_CONFIG = const(0x00)
-_OPERATION_MODE_NDOF   = const(0x0C)
+_OPERATION_MODE_NDOF = const(0x0C)
 
 
 class EvoIMU:

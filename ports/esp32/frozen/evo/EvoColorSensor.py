@@ -18,14 +18,14 @@ import ustruct
 
 _COMMAND_BIT = const(0x80)
 
-_REGISTER_ENABLE  = const(0x00)
-_REGISTER_ATIME   = const(0x01)
-_REGISTER_AILT    = const(0x04)
-_REGISTER_AIHT    = const(0x06)
-_REGISTER_APERS   = const(0x0C)
+_REGISTER_ENABLE = const(0x00)
+_REGISTER_ATIME = const(0x01)
+_REGISTER_AILT = const(0x04)
+_REGISTER_AIHT = const(0x06)
+_REGISTER_APERS = const(0x0C)
 _REGISTER_CONTROL = const(0x0F)
 _REGISTER_SENSORID = const(0x12)
-_REGISTER_STATUS  = const(0x13)
+_REGISTER_STATUS = const(0x13)
 
 _REGISTER_CDATA = const(0x14)
 _REGISTER_RDATA = const(0x16)
@@ -33,11 +33,11 @@ _REGISTER_GDATA = const(0x18)
 _REGISTER_BDATA = const(0x1A)
 
 _ENABLE_AIEN = const(0x10)
-_ENABLE_WEN  = const(0x08)
-_ENABLE_AEN  = const(0x02)
-_ENABLE_PON  = const(0x01)
+_ENABLE_WEN = const(0x08)
+_ENABLE_AEN = const(0x02)
+_ENABLE_PON = const(0x01)
 
-_GAINS  = (1, 4, 16, 60)
+_GAINS = (1, 4, 16, 60)
 _CYCLES = (0, 1, 2, 3, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60)
 
 
@@ -329,7 +329,7 @@ class EvoColorSensor:
         if value:
             raise ValueError("interrupt can only be cleared")
         # Clear interrupt special function (device specific)
-        self.i2c.writeto(self.channel, self.address, b"\xE6")
+        self.i2c.writeto(self.channel, self.address, b"\xe6")
 
 
 # -----------------------------
@@ -340,6 +340,26 @@ if __name__ == "__main__":
     ls2 = EvoColorSensor(I2C2)
 
     while True:
-        print("LS1 raw:", ls1.getRawRed(), ls1.getRawGreen(), ls1.getRawBlue(), ls1.getRawClear(), "RGB:", ls1.getRGB(), "HSV:", ls1.getHSV())
-        print("LS2 raw:", ls2.getRawRed(), ls2.getRawGreen(), ls2.getRawBlue(), ls2.getRawClear(), "RGB:", ls2.getRGB(), "HSV:", ls2.getHSV())
+        print(
+            "LS1 raw:",
+            ls1.getRawRed(),
+            ls1.getRawGreen(),
+            ls1.getRawBlue(),
+            ls1.getRawClear(),
+            "RGB:",
+            ls1.getRGB(),
+            "HSV:",
+            ls1.getHSV(),
+        )
+        print(
+            "LS2 raw:",
+            ls2.getRawRed(),
+            ls2.getRawGreen(),
+            ls2.getRawBlue(),
+            ls2.getRawClear(),
+            "RGB:",
+            ls2.getRGB(),
+            "HSV:",
+            ls2.getHSV(),
+        )
         time.sleep_ms(100)

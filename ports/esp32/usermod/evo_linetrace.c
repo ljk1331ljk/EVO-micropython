@@ -54,8 +54,12 @@ extern int machine_hw_i2c_transfer_no_probe(mp_obj_base_t *self, uint16_t addres
     size_t count, mp_machine_i2c_buf_t *buffers, unsigned int flags);
 
 static inline int clamp_i(int value, int minimum, int maximum) {
-    if (value < minimum) return minimum;
-    if (value > maximum) return maximum;
+    if (value < minimum) {
+        return minimum;
+    }
+    if (value > maximum) {
+        return maximum;
+    }
     return value;
 }
 
@@ -68,7 +72,7 @@ static mp_machine_i2c_p_t *get_i2c_proto(mp_obj_t i2c) {
 }
 
 static void i2c_transfer_checked(mp_obj_t i2c, uint16_t address, size_t count,
-                                 mp_machine_i2c_buf_t *buffers, unsigned int flags) {
+    mp_machine_i2c_buf_t *buffers, unsigned int flags) {
     mp_machine_i2c_p_t *protocol = get_i2c_proto(i2c);
     if (protocol == NULL || protocol->transfer == NULL) {
         mp_raise_msg(&mp_type_OSError, MP_ERROR_TEXT("I2C transfer unsupported"));
@@ -164,8 +168,12 @@ static void sync_mux_cache(evo_linetrace_obj_t *self) {
 static bool junction_reached(int left, int right, int type, int threshold) {
     bool left_crossed = left <= threshold;
     bool right_crossed = right <= threshold;
-    if (type == EVO_JUNCTION_LEFT) return left_crossed;
-    if (type == EVO_JUNCTION_RIGHT) return right_crossed;
+    if (type == EVO_JUNCTION_LEFT) {
+        return left_crossed;
+    }
+    if (type == EVO_JUNCTION_RIGHT) {
+        return right_crossed;
+    }
     return left_crossed && right_crossed;
 }
 
@@ -228,7 +236,7 @@ static int degree_progress(evo_motorpair_obj_t *robot, int left_start, int right
 }
 
 static mp_obj_t evo_linetrace_make_new(const mp_obj_type_t *type, size_t n_args,
-                                       size_t n_kw, const mp_obj_t *args) {
+    size_t n_kw, const mp_obj_t *args) {
     mp_arg_check_num(n_args, n_kw, 3, 3, false);
     if (!mp_obj_is_type(args[0], &evo_motorpair_type)) {
         mp_raise_TypeError(MP_ERROR_TEXT("robot must be EvoMotorPair"));
@@ -300,7 +308,9 @@ static mp_obj_t double_degrees(size_t n_args, const mp_obj_t *args) {
     int speed = mp_obj_get_int(args[1]);
     int degrees = mp_obj_get_int(args[2]);
     bool stop = mp_obj_is_true(args[3]);
-    if (degrees < 0) mp_raise_ValueError(MP_ERROR_TEXT("degrees must be >= 0"));
+    if (degrees < 0) {
+        mp_raise_ValueError(MP_ERROR_TEXT("degrees must be >= 0"));
+    }
     int left_start = evo_motor_get_angle_deg(self->robot->m1);
     int right_start = evo_motor_get_angle_deg(self->robot->m2);
     evo_line_pid_t pid = {0};
@@ -325,7 +335,9 @@ static mp_obj_t single_degrees(size_t n_args, const mp_obj_t *args) {
     int degrees = mp_obj_get_int(args[4]);
     bool stop = mp_obj_is_true(args[5]);
     validate_tracking_side(side);
-    if (degrees < 0) mp_raise_ValueError(MP_ERROR_TEXT("degrees must be >= 0"));
+    if (degrees < 0) {
+        mp_raise_ValueError(MP_ERROR_TEXT("degrees must be >= 0"));
+    }
     int left_start = evo_motor_get_angle_deg(self->robot->m1);
     int right_start = evo_motor_get_angle_deg(self->robot->m2);
     evo_line_pid_t pid = {0};
@@ -356,7 +368,9 @@ static mp_obj_t double_junction(size_t n_args, const mp_obj_t *args) {
     while (true) {
         int left, right;
         read_calibrated(self, &left, &right);
-        if (junction_reached(left, right, junction_type, junction_threshold)) break;
+        if (junction_reached(left, right, junction_type, junction_threshold)) {
+            break;
+        }
         drive_pid(self, speed, (mp_float_t)(left - right), &pid);
     }
     sync_mux_cache(self);
@@ -379,7 +393,9 @@ static mp_obj_t single_junction(size_t n_args, const mp_obj_t *args) {
     while (true) {
         int left, right;
         read_calibrated(self, &left, &right);
-        if (junction_reached(left, right, junction_type, junction_threshold)) break;
+        if (junction_reached(left, right, junction_type, junction_threshold)) {
+            break;
+        }
         mp_float_t error = side == EVO_JUNCTION_LEFT
             ? (mp_float_t)(left - threshold)
             : (mp_float_t)(threshold - right);
@@ -412,4 +428,4 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_TYPE_FLAG_NONE,
     make_new, evo_linetrace_make_new,
     locals_dict, &evo_linetrace_locals_dict
-);
+    );

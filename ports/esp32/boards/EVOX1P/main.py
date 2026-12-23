@@ -41,6 +41,7 @@ BLE_SETTING_ITEM = "__ble_setting__"
 # Helper functions
 # =========================
 
+
 def show_line(text, line, clear=False, refresh=True):
     EvoDisplay.writeLineToDisplay(str(text), line, clear, refresh)
 
@@ -230,7 +231,7 @@ def display_error(error):
 def run_project(project_name):
     project_path = join_path(PROJECT_ROOT, project_name)
     main_file = join_path(project_path, "main.py")
-    
+
     display_running(project_name)
     time.sleep(0.5)
 
@@ -239,7 +240,7 @@ def run_project(project_name):
 
         if project_path not in sys.path:
             sys.path.insert(0, project_path)
-        
+
         with open(main_file) as f:
             code = f.read()
 
@@ -260,6 +261,7 @@ def run_project(project_name):
 # =========================
 # Main launcher
 # =========================
+
 
 def main():
     items = get_menu_items()

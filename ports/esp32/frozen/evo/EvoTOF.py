@@ -62,7 +62,7 @@ _ADDRESS_DEFAULT = const(0x29)
 
 
 def _decode_vcsel_period(reg_val):
-    return ((reg_val + 1) << 1)
+    return (reg_val + 1) << 1
 
 
 def _encode_vcsel_period(period_pclks):
@@ -75,7 +75,9 @@ def _calc_macro_period_ns(vcsel_period_pclks):
 
 
 class EvoTOF:
-    def __init__(self, channel, i2c=I2CA, address=_ADDRESS_DEFAULT, io_timeout_ms=300, auto_init=True):
+    def __init__(
+        self, channel, i2c=I2CA, address=_ADDRESS_DEFAULT, io_timeout_ms=300, auto_init=True
+    ):
         self.i2c = i2c
         self.channel = channel
         self.address = address & 0x7F
@@ -191,8 +193,10 @@ class EvoTOF:
             return False
 
         if io_2v8:
-            self._write8(_VHV_CONFIG_PAD_SCL_SDA__EXTSUP_HV,
-                         self._read8(_VHV_CONFIG_PAD_SCL_SDA__EXTSUP_HV) | 0x01)
+            self._write8(
+                _VHV_CONFIG_PAD_SCL_SDA__EXTSUP_HV,
+                self._read8(_VHV_CONFIG_PAD_SCL_SDA__EXTSUP_HV) | 0x01,
+            )
 
         self._write8(0x88, 0x00)  # Set I2C standard mode.
 
@@ -440,8 +444,10 @@ class EvoTOF:
             if enables["pre_range"]:
                 final_range_timeout_mclks += timeouts["pre_range_mclks"]
 
-            self._write16(_FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI,
-                          self._encode_timeout(final_range_timeout_mclks))
+            self._write16(
+                _FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI,
+                self._encode_timeout(final_range_timeout_mclks),
+            )
             self._measurement_timing_budget_us = budget_us
 
         return True
@@ -473,12 +479,21 @@ class EvoTOF:
             self._write8(_PRE_RANGE_CONFIG_VALID_PHASE_LOW, 0x08)
             self._write8(_PRE_RANGE_CONFIG_VCSEL_PERIOD, vcsel_period_reg)
 
-            new_pre_range_timeout_mclks = self._timeout_us_to_mclks(timeouts["pre_range_us"], period_pclks)
-            self._write16(_PRE_RANGE_CONFIG_TIMEOUT_MACROP_HI, self._encode_timeout(new_pre_range_timeout_mclks))
+            new_pre_range_timeout_mclks = self._timeout_us_to_mclks(
+                timeouts["pre_range_us"], period_pclks
+            )
+            self._write16(
+                _PRE_RANGE_CONFIG_TIMEOUT_MACROP_HI,
+                self._encode_timeout(new_pre_range_timeout_mclks),
+            )
 
-            new_msrc_timeout_mclks = self._timeout_us_to_mclks(timeouts["msrc_dss_tcc_us"], period_pclks)
-            self._write8(_MSRC_CONFIG_TIMEOUT_MACROP,
-                         255 if new_msrc_timeout_mclks > 256 else new_msrc_timeout_mclks - 1)
+            new_msrc_timeout_mclks = self._timeout_us_to_mclks(
+                timeouts["msrc_dss_tcc_us"], period_pclks
+            )
+            self._write8(
+                _MSRC_CONFIG_TIMEOUT_MACROP,
+                255 if new_msrc_timeout_mclks > 256 else new_msrc_timeout_mclks - 1,
+            )
 
         elif period_type == _VCSEL_FINAL_RANGE:
             if period_pclks == 8:
@@ -518,11 +533,15 @@ class EvoTOF:
 
             self._write8(_FINAL_RANGE_CONFIG_VCSEL_PERIOD, vcsel_period_reg)
 
-            new_final_range_timeout_mclks = self._timeout_us_to_mclks(timeouts["final_range_us"], period_pclks)
+            new_final_range_timeout_mclks = self._timeout_us_to_mclks(
+                timeouts["final_range_us"], period_pclks
+            )
             if enables["pre_range"]:
                 new_final_range_timeout_mclks += timeouts["pre_range_mclks"]
-            self._write16(_FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI,
-                          self._encode_timeout(new_final_range_timeout_mclks))
+            self._write16(
+                _FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI,
+                self._encode_timeout(new_final_range_timeout_mclks),
+            )
         else:
             return False
 
@@ -586,18 +605,24 @@ class EvoTOF:
         pre_range_vcsel_period_pclks = self.getVcselPulsePeriod(_VCSEL_PRE_RANGE)
 
         msrc_dss_tcc_mclks = self._read8(_MSRC_CONFIG_TIMEOUT_MACROP) + 1
-        msrc_dss_tcc_us = self._timeout_mclks_to_us(msrc_dss_tcc_mclks, pre_range_vcsel_period_pclks)
+        msrc_dss_tcc_us = self._timeout_mclks_to_us(
+            msrc_dss_tcc_mclks, pre_range_vcsel_period_pclks
+        )
 
         pre_range_mclks = self._decode_timeout(self._read16(_PRE_RANGE_CONFIG_TIMEOUT_MACROP_HI))
         pre_range_us = self._timeout_mclks_to_us(pre_range_mclks, pre_range_vcsel_period_pclks)
 
         final_range_vcsel_period_pclks = self.getVcselPulsePeriod(_VCSEL_FINAL_RANGE)
-        final_range_mclks = self._decode_timeout(self._read16(_FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI))
+        final_range_mclks = self._decode_timeout(
+            self._read16(_FINAL_RANGE_CONFIG_TIMEOUT_MACROP_HI)
+        )
 
         if enables["pre_range"]:
             final_range_mclks -= pre_range_mclks
 
-        final_range_us = self._timeout_mclks_to_us(final_range_mclks, final_range_vcsel_period_pclks)
+        final_range_us = self._timeout_mclks_to_us(
+            final_range_mclks, final_range_vcsel_period_pclks
+        )
 
         return {
             "pre_range_vcsel_period_pclks": pre_range_vcsel_period_pclks,
@@ -647,31 +672,86 @@ class EvoTOF:
 
     def _load_tuning_settings(self):
         seq = (
-            (0xFF, 0x01), (0x00, 0x00),
-            (0xFF, 0x00), (0x09, 0x00), (0x10, 0x00), (0x11, 0x00),
-            (0x24, 0x01), (0x25, 0xFF), (0x75, 0x00),
-            (0xFF, 0x01), (0x4E, 0x2C), (0x48, 0x00), (0x30, 0x20),
-            (0xFF, 0x00), (0x30, 0x09), (0x54, 0x00), (0x31, 0x04),
-            (0x32, 0x03), (0x40, 0x83), (0x46, 0x25), (0x60, 0x00),
-            (0x27, 0x00), (0x50, 0x06), (0x51, 0x00), (0x52, 0x96),
-            (0x56, 0x08), (0x57, 0x30), (0x61, 0x00), (0x62, 0x00),
-            (0x64, 0x00), (0x65, 0x00), (0x66, 0xA0),
-            (0xFF, 0x01), (0x22, 0x32), (0x47, 0x14), (0x49, 0xFF),
+            (0xFF, 0x01),
+            (0x00, 0x00),
+            (0xFF, 0x00),
+            (0x09, 0x00),
+            (0x10, 0x00),
+            (0x11, 0x00),
+            (0x24, 0x01),
+            (0x25, 0xFF),
+            (0x75, 0x00),
+            (0xFF, 0x01),
+            (0x4E, 0x2C),
+            (0x48, 0x00),
+            (0x30, 0x20),
+            (0xFF, 0x00),
+            (0x30, 0x09),
+            (0x54, 0x00),
+            (0x31, 0x04),
+            (0x32, 0x03),
+            (0x40, 0x83),
+            (0x46, 0x25),
+            (0x60, 0x00),
+            (0x27, 0x00),
+            (0x50, 0x06),
+            (0x51, 0x00),
+            (0x52, 0x96),
+            (0x56, 0x08),
+            (0x57, 0x30),
+            (0x61, 0x00),
+            (0x62, 0x00),
+            (0x64, 0x00),
+            (0x65, 0x00),
+            (0x66, 0xA0),
+            (0xFF, 0x01),
+            (0x22, 0x32),
+            (0x47, 0x14),
+            (0x49, 0xFF),
             (0x4A, 0x00),
-            (0xFF, 0x00), (0x7A, 0x0A), (0x7B, 0x00), (0x78, 0x21),
-            (0xFF, 0x01), (0x23, 0x34), (0x42, 0x00), (0x44, 0xFF),
-            (0x45, 0x26), (0x46, 0x05), (0x40, 0x40), (0x0E, 0x06),
-            (0x20, 0x1A), (0x43, 0x40),
-            (0xFF, 0x00), (0x34, 0x03), (0x35, 0x44),
-            (0xFF, 0x01), (0x31, 0x04), (0x4B, 0x09), (0x4C, 0x05),
+            (0xFF, 0x00),
+            (0x7A, 0x0A),
+            (0x7B, 0x00),
+            (0x78, 0x21),
+            (0xFF, 0x01),
+            (0x23, 0x34),
+            (0x42, 0x00),
+            (0x44, 0xFF),
+            (0x45, 0x26),
+            (0x46, 0x05),
+            (0x40, 0x40),
+            (0x0E, 0x06),
+            (0x20, 0x1A),
+            (0x43, 0x40),
+            (0xFF, 0x00),
+            (0x34, 0x03),
+            (0x35, 0x44),
+            (0xFF, 0x01),
+            (0x31, 0x04),
+            (0x4B, 0x09),
+            (0x4C, 0x05),
             (0x4D, 0x04),
-            (0xFF, 0x00), (0x44, 0x00), (0x45, 0x20), (0x47, 0x08),
-            (0x48, 0x28), (0x67, 0x00), (0x70, 0x04), (0x71, 0x01),
-            (0x72, 0xFE), (0x76, 0x00), (0x77, 0x00),
-            (0xFF, 0x01), (0x0D, 0x01),
-            (0xFF, 0x00), (0x80, 0x01), (0x01, 0xF8),
-            (0xFF, 0x01), (0x8E, 0x01), (0x00, 0x01),
-            (0xFF, 0x00), (0x80, 0x00),
+            (0xFF, 0x00),
+            (0x44, 0x00),
+            (0x45, 0x20),
+            (0x47, 0x08),
+            (0x48, 0x28),
+            (0x67, 0x00),
+            (0x70, 0x04),
+            (0x71, 0x01),
+            (0x72, 0xFE),
+            (0x76, 0x00),
+            (0x77, 0x00),
+            (0xFF, 0x01),
+            (0x0D, 0x01),
+            (0xFF, 0x00),
+            (0x80, 0x01),
+            (0x01, 0xF8),
+            (0xFF, 0x01),
+            (0x8E, 0x01),
+            (0x00, 0x01),
+            (0xFF, 0x00),
+            (0x80, 0x00),
         )
 
         for reg, val in seq:

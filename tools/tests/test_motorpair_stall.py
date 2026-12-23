@@ -1,4 +1,5 @@
 """Host regression test: python3 tools/tests/test_motorpair_stall.py (requires cc)."""
+
 from pathlib import Path
 import subprocess
 import tempfile
@@ -22,7 +23,8 @@ def main():
     source = SOURCE.read_text()
     state_start = source.index("typedef struct {")
     state_end = source.index("} evo_pair_exec_t;", state_start) + len("} evo_pair_exec_t;")
-    harness = r"""
+    harness = (
+        r"""
 #include <assert.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -47,7 +49,9 @@ static mp_obj_t mp_obj_new_bool(bool value) { return value; }
 static uint32_t now;
 static int stops, stopped_with, commands;
 static uint32_t mp_hal_ticks_ms(void) { return now; }
-""" + source[state_start:state_end] + r"""
+"""
+        + source[state_start:state_end]
+        + r"""
 static void pair_apply_stop_now(evo_motorpair_obj_t *s, int mode) {
     (void)s; stops++; stopped_with = mode;
 }
@@ -64,9 +68,17 @@ static void pair_apply_speed_and_sync(evo_motorpair_obj_t *s, evo_pair_exec_t *s
     (void)s; (void)st; commands++;
 }
 """
-    for name in ("pair_clear_stall", "pair_prepare_common", "pair_is_stalled",
-                 "pair_check_run_stall", "mp_clearStall", "mp_getStalled",
-                 "pair_step_move_degrees", "pair_step_move_time"):
+    )
+    for name in (
+        "pair_clear_stall",
+        "pair_prepare_common",
+        "pair_is_stalled",
+        "pair_check_run_stall",
+        "mp_clearStall",
+        "mp_getStalled",
+        "pair_step_move_degrees",
+        "pair_step_move_time",
+    ):
         harness += function(source, name) + "\n"
     harness += r"""
 int main(void) {
@@ -182,8 +194,19 @@ int main(void) {
     with tempfile.TemporaryDirectory() as temp:
         path = Path(temp)
         (path / "stall.c").write_text(harness)
-        subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror",
-                        str(path / "stall.c"), "-o", str(path / "stall")], check=True)
+        subprocess.run(
+            [
+                "cc",
+                "-std=c99",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                str(path / "stall.c"),
+                "-o",
+                str(path / "stall"),
+            ],
+            check=True,
+        )
         subprocess.run([str(path / "stall")], check=True)
 
 

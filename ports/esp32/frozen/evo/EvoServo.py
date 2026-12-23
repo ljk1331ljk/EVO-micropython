@@ -38,6 +38,15 @@ class EvoServo:
         self._drv = None
         self._ch = -1
 
+        # EvolutionX1E V4.0: the servo ports are ESP32 pins behind a level shifter.
+        gpios = getattr(pins, "SERVO_GPIOS", None)
+        if gpios and p >= 101:
+            if p not in gpios:
+                raise ValueError("invalid servo port")
+            Pin(pins.SERVO_ENABLE_PIN, Pin.OUT, value=1)
+            p = gpios[p]
+            gpio_freq = 50
+
         if p >= 101:
             self._is_gpio = False
 
@@ -177,7 +186,9 @@ class EvoServo:
         elif pos > self._max_r:
             pos = self._max_r
 
-        pulse = (pos - self._min_r) * (self._max_p - self._min_p) // (self._max_r - self._min_r) + self._min_p
+        pulse = (pos - self._min_r) * (self._max_p - self._min_p) // (
+            self._max_r - self._min_r
+        ) + self._min_p
 
         if self._is_gpio:
             self._write_gpio_us(pulse)

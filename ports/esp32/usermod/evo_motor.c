@@ -11,14 +11,14 @@
 #include "evo_motor.h"
 
 static const int8_t quad_table[16] = {
-     0, -1, +1,  0,
+    0, -1, +1,  0,
     +1,  0,  0, -1,
     -1,  0,  0, +1,
-     0, +1, -1,  0
+    0, +1, -1,  0
 };
 
 static void IRAM_ATTR evo_quad_isr(void *arg) {
-    evo_motor_obj_t *m = (evo_motor_obj_t*)arg;
+    evo_motor_obj_t *m = (evo_motor_obj_t *)arg;
     if (!m || !m->active) {
         return;
     }
@@ -77,12 +77,12 @@ static void setup_encoder_isr(evo_motor_obj_t *m) {
     uint8_t b = (uint8_t)gpio_get_level(m->t2);
     m->last_state = (a << 1) | b;
 
-    err = gpio_isr_handler_add(m->t1, evo_quad_isr, (void*)m);
+    err = gpio_isr_handler_add(m->t1, evo_quad_isr, (void *)m);
     if (err != ESP_OK) {
         mp_raise_msg(&mp_type_OSError, MP_ERROR_TEXT("gpio_isr_handler_add t1 failed"));
     }
 
-    err = gpio_isr_handler_add(m->t2, evo_quad_isr, (void*)m);
+    err = gpio_isr_handler_add(m->t2, evo_quad_isr, (void *)m);
     if (err != ESP_OK) {
         gpio_isr_handler_remove(m->t1);
         mp_raise_msg(&mp_type_OSError, MP_ERROR_TEXT("gpio_isr_handler_add t2 failed"));
@@ -205,7 +205,7 @@ static void resolve_port(int port, bool motorFlip, uint8_t *p1, uint8_t *p2, gpi
         motor_ports,
         mp_obj_new_int(port),
         "motor port not available on this board"
-    );
+        );
 
     int pwm1 = dict_get_required_int(port_cfg, "pwm1", "MOTOR_PORTS entry missing pwm1");
     int pwm2 = dict_get_required_int(port_cfg, "pwm2", "MOTOR_PORTS entry missing pwm2");
@@ -295,7 +295,7 @@ static void preset(int motortype, bool flip_in, bool *flip_eff, int *cpr, int8_t
 
         case MT_EVOMotor200:
             *flip_eff = !flip_in;
-            *cpr = 4226;
+            *cpr = 4213; // measured over 20 turns
             *enc_dir = -1;
             break;
 
@@ -314,8 +314,12 @@ static void preset(int motortype, bool flip_in, bool *flip_eff, int *cpr, int8_t
 }
 
 static inline int clamp_power(int s) {
-    if (s > EVO_PWM_MAX) return EVO_PWM_MAX;
-    if (s < -EVO_PWM_MAX) return -EVO_PWM_MAX;
+    if (s > EVO_PWM_MAX) {
+        return EVO_PWM_MAX;
+    }
+    if (s < -EVO_PWM_MAX) {
+        return -EVO_PWM_MAX;
+    }
     return s;
 }
 
@@ -422,8 +426,12 @@ int32_t evo_motor_get_angle_deg(evo_motor_obj_t *m) {
 
 
 static inline int sign_from_float(mp_float_t v) {
-    if (v > 0) return 1;
-    if (v < 0) return -1;
+    if (v > 0) {
+        return 1;
+    }
+    if (v < 0) {
+        return -1;
+    }
     return 0;
 }
 
@@ -903,7 +911,7 @@ static mp_obj_t evo_motor_setSpeedPID(size_t n_args, const mp_obj_t *args) {
         mp_obj_get_float(args[1]),
         mp_obj_get_float(args[2]),
         mp_obj_get_float(args[3])
-    );
+        );
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(evo_motor_setSpeedPID_obj, 4, 4, evo_motor_setSpeedPID);
@@ -997,4 +1005,4 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_TYPE_FLAG_NONE,
     make_new, evo_motor_make_new,
     locals_dict, &evo_motor_locals_dict
-);
+    );

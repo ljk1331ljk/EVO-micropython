@@ -1,5 +1,4 @@
-from evo.devices import UltrasonicSensor
-from evo.parameters import Port
+from evo import *
 
 
 sensor = UltrasonicSensor(Port.I2C1)
