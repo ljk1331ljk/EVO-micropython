@@ -12,6 +12,17 @@
   },
   {
     "port": "esp32",
+    "board": "EVOX1EV2",
+    "variant": "SPIRAM_OCT",
+    "user_c_modules": "ports/esp32/usermod",
+    "frozen_manifest": "ports/esp32/boards/EVOX1EV2/manifest.py",
+    "artifacts": "bootloader-bin partition-table-bin app-bin",
+    "multi_programs_supported": true,
+    "multi_programs_root": "/programs",
+    "multi_programs_main_file": "main.py"
+  },
+  {
+    "port": "esp32",
     "board": "EVOX1P",
     "variant": "SPIRAM_OCT",
     "user_c_modules": "ports/esp32/usermod",

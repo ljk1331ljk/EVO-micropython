@@ -14,10 +14,7 @@ wheels are clear, and select one movement test at a time.
 from time import sleep_ms
 
 from EvoColorSensor import EvoColorSensor
-from EvoLineTrace import BOTH, LEFT, RIGHT, EvoLineTrace
-from evo.devices import Motor
-from evo.parameters import Port
-from evo.robotics import MotorPair
+from evo import BOTH, LEFT, RIGHT, EvoLineTrace, EvoMotor, EvoMotorPair, Port
 
 
 # Select one test. Junction tests continue until a junction is detected.
@@ -52,14 +49,14 @@ READING_INTERVAL_MS = 100
 START_DELAY_MS = 3000
 
 
-left_motor = Motor(Port.A)
-right_motor = Motor(Port.B)
-drive = MotorPair(left_motor, right_motor)
+left_motor = EvoMotor(Port.A)
+right_motor = EvoMotor(Port.B)
+drive = EvoMotorPair(left_motor, right_motor)
 
 left_sensor = EvoColorSensor(Port.I2C1)
 right_sensor = EvoColorSensor(Port.I2C2)
 
-trace = EvoLineTrace(drive.native(), left_sensor, right_sensor)
+trace = EvoLineTrace(drive, left_sensor, right_sensor)
 trace.setPIDParameters(KP, KI, KD)
 
 if CALIBRATION is not None:

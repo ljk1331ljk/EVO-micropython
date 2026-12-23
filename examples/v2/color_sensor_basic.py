@@ -1,5 +1,4 @@
-from evo.devices import ColorSensor
-from evo.parameters import Port
+from evo import *
 
 
 sensor = ColorSensor(Port.I2C1)

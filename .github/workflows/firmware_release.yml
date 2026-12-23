@@ -378,7 +378,7 @@ jobs:
           cp release-assets/* "pages-site/firmware/${tag}/"
           cp release-assets/* "pages-site/firmware/${mutable_dir}/"
 
-          for board in EVOX1E EVOX1P; do
+          for board in EVOX1E EVOX1P EVOX1EV2; do
             board_lower="$(printf '%s' "${board}" | tr '[:upper:]' '[:lower:]')"
             for base in "pages-site/firmware/${tag}" "pages-site/firmware/${mutable_dir}"; do
               mkdir -p "${base}/${board}" "${base}/${board_lower}"

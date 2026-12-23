@@ -295,7 +295,7 @@ static void preset(int motortype, bool flip_in, bool *flip_eff, int *cpr, int8_t
 
         case MT_EVOMotor200:
             *flip_eff = !flip_in;
-            *cpr = 4226;
+            *cpr = 4213; // measured over 20 turns
             *enc_dir = -1;
             break;
 

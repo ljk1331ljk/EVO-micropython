@@ -15,8 +15,15 @@
 #include "evo_motorpair.h"
 #include "evo_linetrace.h"
 #include "evo_mecanum.h"
+#if MICROPY_HW_EVO_RP2354
+#include "evo_v4_api.h"
+#endif
 
 void evo_soft_reset_cleanup(void) {
+    #if MICROPY_HW_EVO_RP2354
+    // The motor controller runs in its own task: stop it with the program.
+    evo_v4_reset();
+    #endif
     evo_pwm_clear_singleton();
 }
 
@@ -856,7 +863,7 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(set_bluetooth_enabled_obj, 1, 2, set_
 // ============================================================================
 
 static const mp_rom_map_elem_t evo_module_globals_table[] = {
-    { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_evo) },
+    { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR__evo) },
 
     { MP_ROM_QSTR(MP_QSTR_evo_init), MP_ROM_PTR(&evo_init_obj) },
     { MP_ROM_QSTR(MP_QSTR_evo_start_download), MP_ROM_PTR(&evo_start_download_obj) },
@@ -926,5 +933,4 @@ const mp_obj_module_t mp_module_evo = {
     .globals = (mp_obj_dict_t *)&evo_module_globals,
 };
 
-MP_REGISTER_MODULE(MP_QSTR_evo, mp_module_evo);
 MP_REGISTER_MODULE(MP_QSTR__evo, mp_module_evo);

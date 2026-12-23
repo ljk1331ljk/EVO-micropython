@@ -1,4 +1,4 @@
-from evo.tools import StopWatch, wait
+from evo import *
 
 
 watch = StopWatch()
