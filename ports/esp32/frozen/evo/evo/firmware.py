@@ -4,6 +4,9 @@
     firmware.check()
     firmware.update(wheels_off_ground=True)
 
+The EvoX1EV2 also updates an older controller by itself when the board starts,
+see auto_update().
+
 The controller keeps two copies of its firmware. An update is written to the
 copy that is not in use, and its header is written last, so an interrupted
 transfer leaves the old firmware in charge. The new firmware then starts on
@@ -13,6 +16,7 @@ copy starts. This has not been tried with power cuts on a real board.
 """
 
 import json
+import os
 
 from .tools import wait
 
@@ -23,6 +27,12 @@ except ImportError:
     _evo_v4 = None
 
 REQUIRED = (1, 3)
+
+# Holds the version an automatic update is trying to install. It stays if that
+# fails, so that the board does not try again at every start.
+_TRIED = "/evo_rp_update_tried"
+# Volts, of the 2S battery. Below this an automatic update waits.
+MIN_BATTERY = 7.0
 
 _MESSAGES = {
     "not_supported": "This board has no separate motor controller.",
@@ -150,6 +160,57 @@ def update(wheels_off_ground=False, progress=None):
         "error": error,
         "message": _MESSAGES.get(error),
     }
+
+
+def _tried():
+    try:
+        with open(_TRIED) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def auto_update(show, battery):
+    """Brings an older controller up to the bundled firmware, without asking.
+
+    ``show(line1, line2)`` puts text on the screen and ``battery()`` returns
+    volts. A newer controller is left alone. After a failure it is not tried
+    again until the bundled version changes; update() still works by hand.
+    """
+    status = check()
+    if not status["supported"]:
+        return
+    installed, bundled = status["installed"], status["bundled"]
+    if status["error"]:
+        show("Motor controller", "does not answer")
+    elif not status["update_available"]:
+        if _text(_image.VERSION) != installed:
+            show("Motor controller", "newer: " + installed)
+        return
+    elif _tried() == bundled:
+        show("Motor ctrl " + installed, "update failed before")
+    else:
+        try:
+            volts = battery()
+        except Exception:
+            volts = 0
+        if volts < MIN_BATTERY:
+            show("Motor ctrl " + installed, "charge to update")
+        else:
+            with open(_TRIED, "w") as f:
+                f.write(bundled)
+            show("Updating motors", "Keep power on")
+            result = update(
+                wheels_off_ground=True,  # they are not driven during the update
+                progress=lambda stage, percent: show("Updating motors", "{}%".format(percent)),
+            )
+            if result["ok"]:
+                os.remove(_TRIED)
+                show("Motor controller", "updated: " + result["installed"])
+            else:
+                print("motor controller update:", result["message"])
+                show("Motor update", "failed")
+    wait(2000)
 
 
 def _emit(event, data):

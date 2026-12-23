@@ -14,6 +14,13 @@ firmware.check()
 firmware.update(wheels_off_ground=True)
 ```
 
+The board also does this by itself when the menu starts, if the controller
+answers with an older version than the bundled one and the battery is at 7.0 V
+or more. It shows the progress on the screen. A newer version is left alone, and
+a failed update is not tried again until the bundled version changes (remove
+`/evo_rp_update_tried` to force it). The ESP32 cannot program a blank RP2354B:
+only its reset line and the SPI link reach it.
+
 The image is in `rp2354_firmware.py`, made by `tools/evo_rp2354_image.py` from a
 build of `firmware/evox1ev2` in the EVO-arduino library. `firmware.py` describes
 what happens when an update is interrupted. A controller that was never
