@@ -71,6 +71,22 @@ const char *evo_v4_start(void)
 
 uint32_t evo_v4_firmware_version(void) { return board.firmwareVersion(); }
 
+bool evo_v4_rp_info(uint32_t *version, bool *confirmed, int *slot)
+{
+    if (!board.connected())
+        return false;
+    *version = board.firmwareVersion();
+    *confirmed = board.confirmed();
+    *slot = board.slot();
+    return true;
+}
+
+bool evo_v4_rp_confirm(void) { return board.confirmFirmware(); }
+bool evo_v4_rp_update_begin(uint32_t size, uint32_t crc) { return board.updateBegin(size, crc); }
+bool evo_v4_rp_update_page(uint32_t offset, const uint8_t *data) { return board.updatePage(offset, data); }
+bool evo_v4_rp_update_commit(void) { return board.updateCommit(); }
+bool evo_v4_rp_update_abort(void) { return board.updateAbort(); }
+
 void evo_v4_free(int id)
 {
     for (auto *&g : groups)

@@ -266,12 +266,78 @@ static mp_obj_t mod_firmware_version(void) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(mod_firmware_version_obj, mod_firmware_version);
 
+static void start(void) {
+    const char *error = evo_v4_start();
+    if (error != NULL) {
+        mp_raise_msg_varg(&mp_type_OSError, MP_ERROR_TEXT("%s"), error);
+    }
+}
+
+// (major, minor, confirmed, slot), for evo/firmware.py. The rp_ functions
+// below return False when the controller refuses or does not answer.
+static mp_obj_t mod_rp_info(void) {
+    start();
+    uint32_t version;
+    bool confirmed;
+    int slot;
+    if (!evo_v4_rp_info(&version, &confirmed, &slot)) {
+        mp_raise_msg(&mp_type_OSError, MP_ERROR_TEXT("the motor controller does not answer"));
+    }
+    mp_obj_t items[4] = {
+        MP_OBJ_NEW_SMALL_INT(version >> 16), MP_OBJ_NEW_SMALL_INT(version & 0xffff),
+        mp_obj_new_bool(confirmed), MP_OBJ_NEW_SMALL_INT(slot)
+    };
+    return mp_obj_new_tuple(4, items);
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(mod_rp_info_obj, mod_rp_info);
+
+static mp_obj_t mod_rp_confirm(void) {
+    start();
+    return mp_obj_new_bool(evo_v4_rp_confirm());
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(mod_rp_confirm_obj, mod_rp_confirm);
+
+static mp_obj_t mod_rp_update_begin(mp_obj_t size, mp_obj_t crc) {
+    start();
+    return mp_obj_new_bool(evo_v4_rp_update_begin(mp_obj_get_int_truncated(size), mp_obj_get_int_truncated(crc)));
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(mod_rp_update_begin_obj, mod_rp_update_begin);
+
+static mp_obj_t mod_rp_update_page(mp_obj_t offset, mp_obj_t data) {
+    start();
+    mp_buffer_info_t page;
+    mp_get_buffer_raise(data, &page, MP_BUFFER_READ);
+    if (page.len != 256) {
+        mp_raise_ValueError(MP_ERROR_TEXT("a page is 256 bytes"));
+    }
+    return mp_obj_new_bool(evo_v4_rp_update_page(mp_obj_get_int_truncated(offset), page.buf));
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(mod_rp_update_page_obj, mod_rp_update_page);
+
+static mp_obj_t mod_rp_update_commit(void) {
+    start();
+    return mp_obj_new_bool(evo_v4_rp_update_commit());
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(mod_rp_update_commit_obj, mod_rp_update_commit);
+
+static mp_obj_t mod_rp_update_abort(void) {
+    start();
+    return mp_obj_new_bool(evo_v4_rp_update_abort());
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(mod_rp_update_abort_obj, mod_rp_update_abort);
+
 static const mp_rom_map_elem_t evo_v4_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR__evo_v4) },
     { MP_ROM_QSTR(MP_QSTR_Group), MP_ROM_PTR(&group_type) },
     { MP_ROM_QSTR(MP_QSTR_feed_heading), MP_ROM_PTR(&mod_feed_heading_obj) },
     { MP_ROM_QSTR(MP_QSTR_stop_all), MP_ROM_PTR(&mod_stop_all_obj) },
     { MP_ROM_QSTR(MP_QSTR_firmware_version), MP_ROM_PTR(&mod_firmware_version_obj) },
+    { MP_ROM_QSTR(MP_QSTR_rp_info), MP_ROM_PTR(&mod_rp_info_obj) },
+    { MP_ROM_QSTR(MP_QSTR_rp_confirm), MP_ROM_PTR(&mod_rp_confirm_obj) },
+    { MP_ROM_QSTR(MP_QSTR_rp_update_begin), MP_ROM_PTR(&mod_rp_update_begin_obj) },
+    { MP_ROM_QSTR(MP_QSTR_rp_update_page), MP_ROM_PTR(&mod_rp_update_page_obj) },
+    { MP_ROM_QSTR(MP_QSTR_rp_update_commit), MP_ROM_PTR(&mod_rp_update_commit_obj) },
+    { MP_ROM_QSTR(MP_QSTR_rp_update_abort), MP_ROM_PTR(&mod_rp_update_abort_obj) },
 };
 static MP_DEFINE_CONST_DICT(evo_v4_globals, evo_v4_globals_table);
 

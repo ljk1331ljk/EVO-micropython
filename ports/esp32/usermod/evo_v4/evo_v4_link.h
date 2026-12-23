@@ -21,6 +21,22 @@ public:
     bool motorCounts(int32_t (&counts)[6]);
     bool motorSlowDecay(bool on);
     bool stopAll();
+
+    // Updating the controller's own firmware. See evo/firmware.py.
+    bool confirmFirmware();
+    bool updateBegin(uint32_t size, uint32_t crc);
+    /** One page of 256 bytes, in order. */
+    bool updatePage(uint32_t offset, const uint8_t *data);
+    bool updateCommit();
+    bool updateAbort();
+    /** False while a new firmware is on trial. As of the last connected(). */
+    bool confirmed() const {
+        return _confirmed;
+    }
+    /** The flash slot in use, 0 or 1. As of the last connected(). */
+    int slot() const {
+        return _slot;
+    }
     bool supportsMotorBatch() const {
         return _batchSupported;
     }
@@ -40,6 +56,8 @@ private:
     spi_device_handle_t _device = nullptr;
     SemaphoreHandle_t _mutex = nullptr;
     bool _begun = false, _batchSupported = false, _slowDecaySupported = false;
+    bool _confirmed = false;
+    int _slot = 0;
     uint16_t _sequence = 0;
     uint32_t _version = 0;
 };
