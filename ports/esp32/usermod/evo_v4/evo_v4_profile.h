@@ -20,6 +20,9 @@ inline bool evoMotorProfile(int type, EvoMotorProfile &profile) {
         case EVOMotor300:
             profile = {220.0f, 15.8f, 1.25f};
             return true;
+        case EVOMotor200:
+            profile = {100.0f, 24.0f, 1.3f};
+            return true;
         default:
             return false;
     }
