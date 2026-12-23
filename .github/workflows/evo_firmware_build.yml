@@ -47,6 +47,8 @@ jobs:
         run: |
           set -euo pipefail
           make -j2 -C mpy-cross
+          # Without this the port builds its own mpy-cross inside the firmware build folder.
+          export MICROPY_MPYCROSS="$PWD/mpy-cross/build/mpy-cross"
           source ./esp-idf/export.sh
           args=(BOARD="$BOARD" BOARD_VARIANT="$VARIANT" BUILD="$RUNNER_TEMP/fw"
                 USER_C_MODULES="$PWD/$MODULES" FROZEN_MANIFEST="$PWD/$MANIFEST")
