@@ -24,6 +24,13 @@ typedef struct {
 const char *evo_v4_start(void);
 // The RP2354B firmware version, for example 0x00010003 for 1.3.
 uint32_t evo_v4_firmware_version(void);
+// The motor controller's own firmware. Call evo_v4_start() first.
+bool evo_v4_rp_info(uint32_t *version, bool *confirmed, int *slot);
+bool evo_v4_rp_confirm(void);
+bool evo_v4_rp_update_begin(uint32_t size, uint32_t crc);
+bool evo_v4_rp_update_page(uint32_t offset, const uint8_t *data);
+bool evo_v4_rp_update_commit(void);
+bool evo_v4_rp_update_abort(void);
 // Stops all motors and frees all groups.
 void evo_v4_reset(void);
 

@@ -18,6 +18,135 @@ PARTS = (("bootloader.bin", 0x0), ("partition-table.bin", 0x8000), ("micropython
 NAMES = {"EVOX1E": "EVO X1E", "EVOX1P": "EVO X1P", "EVOX1EV2": "EvolutionX1E V4.0"}
 
 
+# Runs evo.firmware on the board over USB, through the raw REPL. Braces are not
+# escaped: this is inserted into the page as it is.
+MOTOR_CONTROLLER = """
+    <section id="rp">
+      <h2>EvolutionX1E V4.0 motor controller</h2>
+      <p>The V4.0 has a second chip that drives the motors, with its own firmware. Flash the
+      board first, close any other program using its port, then check.</p>
+      <p><button id="rp-check">Check version</button>
+      <label><input type="checkbox" id="rp-lifted"> The wheels are off the ground</label>
+      <button id="rp-update" disabled>Update</button></p>
+      <p id="rp-status" role="status"></p>
+    </section>
+    <script>
+    (() => {
+      const status = document.getElementById("rp-status");
+      const check = document.getElementById("rp-check");
+      const update = document.getElementById("rp-update");
+      const lifted = document.getElementById("rp-lifted");
+      let available = false, busy = false, port = null;
+      const refresh = () => {
+        check.disabled = busy;
+        update.disabled = busy || !available || !lifted.checked;
+      };
+      lifted.onchange = refresh;
+      if (!navigator.serial) {
+        status.textContent = "Use Chrome or Edge on a computer.";
+        check.disabled = true;
+        return;
+      }
+      const show = (data) => {
+        if (data.event === "progress") {
+          status.textContent = data.stage === "write"
+            ? "Sending: " + data.percent + "%. Keep the power on." : "Restarting. Keep the power on.";
+          return;
+        }
+        if (data.event === "status") {
+          available = data.update_available;
+          status.textContent = data.error ? data.message
+            : "Installed " + data.installed + ", this build has " + data.bundled + ". "
+              + (data.update_required ? "Update needed." : available ? "Update available." : "No update needed.");
+        } else {
+          available = false;
+          status.textContent = !data.ok ? data.message
+            : data.updated ? "Updated to " + data.installed + "." : "Already up to date.";
+        }
+      };
+      async function run(call) {
+        port = port || await navigator.serial.requestPort();
+        await port.open({ baudRate: 115200 });
+        const writer = port.writable.getWriter(), reader = port.readable.getReader();
+        const send = (text) => writer.write(new TextEncoder().encode(text));
+        const decoder = new TextDecoder();
+        let buffer = "", timer = 0, answered = false;
+        const until = async (mark, ms) => {
+          while (!buffer.includes(mark)) {
+            clearTimeout(timer);
+            timer = setTimeout(() => reader.cancel(), ms);
+            const { value, done } = await reader.read();
+            if (done) throw new Error("The board did not answer.");
+            buffer += decoder.decode(value, { stream: true });
+          }
+          const at = buffer.indexOf(mark), head = buffer.slice(0, at);
+          buffer = buffer.slice(at + mark.length);
+          return head;
+        };
+        try {
+          await send("\\r\\x03\\x03");
+          await new Promise((done) => setTimeout(done, 300));
+          await send("\\r\\x01");
+          await until("raw REPL; CTRL-B to exit\\r\\n>", 3000);
+          await send("from evo import firmware\\n" + call + "\\n\\x04");
+          await until("OK", 3000);
+          // The raw REPL sends the output, Ctrl-D, any error, Ctrl-D and ">".
+          let output = "";
+          const take = (line) => {
+            output += line + "\\n";
+            if (!line.startsWith("EVOFW ")) return;
+            const data = JSON.parse(line.slice(6));
+            show(data);
+            answered = answered || data.event !== "progress";
+          };
+          for (;;) {
+            const newline = buffer.indexOf("\\n"), end = buffer.indexOf("\\x04>");
+            if (newline >= 0 && (end < 0 || newline < end)) {
+              take(await until("\\n", 0));
+              continue;
+            }
+            if (end >= 0) {
+              (await until("\\x04>", 0)).split("\\x04").forEach(take);
+              break;
+            }
+            clearTimeout(timer);
+            timer = setTimeout(() => reader.cancel(), 30000);
+            const { value, done } = await reader.read();
+            if (done) throw new Error("The board stopped answering.");
+            buffer += decoder.decode(value, { stream: true });
+          }
+          await send("\\x02");
+          if (!answered) {
+            throw new Error(output.includes("ImportError")
+              ? "This firmware on the board cannot check it. Flash this build first." : "The check failed.");
+          }
+        } finally {
+          clearTimeout(timer);
+          reader.releaseLock();
+          writer.releaseLock();
+          await port.close();
+        }
+      }
+      async function start(call, message) {
+        busy = true;
+        refresh();
+        status.textContent = message;
+        try {
+          await run(call);
+        } catch (error) {
+          available = false;
+          port = null;
+          status.textContent = error.message;
+        }
+        busy = false;
+        refresh();
+      }
+      check.onclick = () => start('firmware.tool("check")', "Checking...");
+      update.onclick = () => start('firmware.tool("update", wheels_off_ground=True)', "Starting the update...");
+    })();
+    </script>"""
+
+
 def describe(path, offset):
     data = path.read_bytes()
     return {
@@ -86,6 +215,8 @@ def build(artifacts, output, commit, built):
     </section>""".format(board=board, name=info["name"])
         for board, info in boards.items()
     )
+    if "EVOX1EV2" in boards:
+        sections += MOTOR_CONTROLLER
     (output / "index.html").write_text(
         """<!doctype html>
 <html lang="en">

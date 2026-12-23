@@ -173,6 +173,8 @@ bool EvoX1EV2::connected()
     _batchSupported = (reply[8] & EVO_CAP_MOTOR_BATCH) != 0;
     _slowDecaySupported = (reply[8] & EVO_CAP_SLOW_DECAY) != 0;
     _version = evo_get32(reply);
+    _slot = reply[6];
+    _confirmed = reply[7] != 0;
     return reply[4] == 6 && reply[5] == 4;
 }
 
@@ -227,6 +229,34 @@ bool EvoX1EV2::stopAll()
 {
     _stops = _stops + 1;
     return exchange(EVO_STOP, 0, nullptr, 0);
+}
+
+bool EvoX1EV2::confirmFirmware()
+{
+    return exchange(EVO_CONFIRM, 0, nullptr, 0);
+}
+
+bool EvoX1EV2::updateBegin(uint32_t size, uint32_t crc)
+{
+    uint8_t payload[8];
+    evo_put32(payload, size);
+    evo_put32(payload + 4, crc);
+    return exchange(EVO_UPDATE_BEGIN, 0, payload, 8);
+}
+
+bool EvoX1EV2::updatePage(uint32_t offset, const uint8_t *data)
+{
+    return exchange(EVO_UPDATE_DATA, offset, data, EVO_PAYLOAD_SIZE);
+}
+
+bool EvoX1EV2::updateCommit()
+{
+    return exchange(EVO_UPDATE_COMMIT, 0, nullptr, 0);
+}
+
+bool EvoX1EV2::updateAbort()
+{
+    return exchange(EVO_UPDATE_ABORT, 0, nullptr, 0);
 }
 
 #endif // MICROPY_HW_EVO_RP2354

@@ -5,5 +5,16 @@ Build the Octal-SPIRAM variant, as for the EVO-X1E:
     make BOARD=EVOX1EV2 BOARD_VARIANT=SPIRAM_OCT USER_C_MODULES=$PWD/usermod \
         FROZEN_MANIFEST=$PWD/boards/EVOX1EV2/manifest.py
 
-Motors need RP2354B firmware 1.3 or newer. Install it once with the
-`EmbeddedSpiFirmwareUpdate` example of the EVO-arduino library.
+Motors need RP2354B firmware 1.3 or newer. Check and install it from
+MicroPython, with the wheels off the ground for the update:
+
+```python
+from evo import firmware
+firmware.check()
+firmware.update(wheels_off_ground=True)
+```
+
+The image is in `rp2354_firmware.py`, made by `tools/evo_rp2354_image.py` from a
+build of `firmware/evox1ev2` in the EVO-arduino library. `firmware.py` describes
+what happens when an update is interrupted. A controller that was never
+programmed, or cannot start either of its two copies, needs an SWD probe.

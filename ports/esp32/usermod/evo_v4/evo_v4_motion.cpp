@@ -891,7 +891,7 @@ bool EvoMotionEngine::start(EvoX1EV2 *b, const char *&error)
     else if (!b->connected())
         error = NoAnswer;
     else if (!b->supportsSlowDecay() || !b->supportsMotorBatch())
-        error = "needs RP2354B firmware 1.3 or newer";
+        error = "needs RP2354B firmware 1.3 or newer, see evo.firmware";
     else if (!b->motorSlowDecay(true))
         error = NoAnswer;
     else
