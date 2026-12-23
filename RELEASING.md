@@ -9,8 +9,14 @@ Nothing else in this process publishes anything.
 1. **Change on a branch** and open a pull request to `master`.
 2. **Automatic build check.** `EVO firmware build` compiles every board in
    `.github/firmware-release-matrix.json` and keeps the files as artifacts.
-3. **Robot test.** Download `test-firmware-<BOARD>` from the pull request's
-   checks, flash it and run the checklist below. Do not merge before it passes.
+3. **Robot test.** Put the build on the test page: in GitHub, open Actions,
+   `EVO firmware build`, Run workflow, and pick the branch (a merge to `master`
+   does this by itself). Then open
+   <https://ljk1331ljk.github.io/EVO-micropython/test/> in Chrome or Edge on a
+   computer, flash the board and run the checklist below. Do not release before
+   it passes. The page holds the latest test build only.
+
+   Without a browser flasher:
 
        esptool.py --chip esp32s3 write_flash 0x0 bootloader.bin \
            0x8000 partition-table.bin 0x10000 micropython.bin

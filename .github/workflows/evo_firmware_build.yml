@@ -1,10 +1,15 @@
 name: EVO firmware build
 
 # Builds every board in the release matrix, so that a change is compiled before
-# it is merged and can be flashed to a robot for testing. It publishes nothing.
+# it is merged. On master, or when run by hand, it also puts the files on the
+# test page (gh-pages, folder test/) for flashing to a robot. It never creates a
+# release or a tag, and does not touch the release files.
 
 on:
   pull_request:
+  push:
+    branches:
+      - master
   workflow_dispatch:
 
 concurrency:
@@ -56,9 +61,39 @@ jobs:
           make -j2 -C ports/esp32 "${args[@]}"
           mkdir dist
           cp "$RUNNER_TEMP/fw/bootloader/bootloader.bin" "$RUNNER_TEMP/fw/partition_table/partition-table.bin" \
-             "$RUNNER_TEMP/fw/micropython.bin" dist/
+             "$RUNNER_TEMP/fw/micropython.bin" "$RUNNER_TEMP/fw/flasher_args.json" dist/
+          (cd "$RUNNER_TEMP/fw" && python -m esptool --chip esp32s3 merge_bin -o "$GITHUB_WORKSPACE/dist/firmware.bin" @flash_args)
       - uses: actions/upload-artifact@v4
         with:
           name: test-firmware-${{ matrix.board }}
           path: dist/*
           if-no-files-found: error
+
+  test-page:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: evo-test-page
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: test-firmware-*
+          path: artifacts
+      - name: Publish the test page
+        run: |
+          set -euo pipefail
+          python3 tools/evo_test_site.py artifacts "$RUNNER_TEMP/test" "$GITHUB_SHA" "$(date -u '+%Y-%m-%d %H:%M UTC')"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --depth=1 origin gh-pages
+          git worktree add "$RUNNER_TEMP/pages" FETCH_HEAD
+          cd "$RUNNER_TEMP/pages"
+          rm -rf test
+          cp -a "$RUNNER_TEMP/test" test
+          git add -A test
+          git commit -m "Publish test firmware ${GITHUB_SHA::7}"
+          git push origin HEAD:gh-pages
