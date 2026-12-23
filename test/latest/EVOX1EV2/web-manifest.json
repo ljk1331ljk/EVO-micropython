@@ -1,6 +1,6 @@
 {
-  "name": "EVO MicroPython TEST EvolutionX1E V4.0",
-  "version": "c30b912",
+  "name": "EVO MicroPython TEST EvoX1EV2",
+  "version": "1d202b8",
   "new_install_prompt_erase": true,
   "builds": [
     {
