@@ -293,6 +293,21 @@ def run_project(project_name):
     return True
 
 
+def show_status(line1, line2):
+    show_line(get_header(), 0, True, False)
+    show_line(line1, 2, False, False)
+    show_line(line2, 3, False, True)
+
+
+def update_motor_controller():
+    try:
+        from evo import firmware
+
+        firmware.auto_update(show_status, evo_battery.getBatteryVoltage)
+    except Exception as e:
+        sys.print_exception(e)
+
+
 def note_held_buttons():
     if STAYS_CONNECTED:
         for btn in (left_btn, right_btn, select_btn):
@@ -321,6 +336,9 @@ def main():
     note_held_buttons()
     if STAYS_CONNECTED:
         EvoPrograms.menu_active = True
+        # Downloads that arrive meanwhile wait for the menu.
+        update_motor_controller()
+        display_menu(items, selected)
         # A download that came in while the menu was stopped.
         name = EvoPrograms.take_run_after_restart(PROJECT_ROOT)
         if name:

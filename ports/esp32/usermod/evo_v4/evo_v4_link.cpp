@@ -15,8 +15,9 @@
 
 // machine.SPI(2) uses the same peripheral and is not available while motors are used.
 #define EVO_SPI_HOST SPI3_HOST
-// 40 MHz corrupts replies.
-#define EVO_SPI_HZ 26666666
+// The RP2354B reads requests wrongly, a bit off, at 26.7 MHz: it then answers
+// "bad frame" to everything. 10 MHz was tried on a board.
+#define EVO_SPI_HZ 10000000
 
 static uint32_t evo_us()
 {
