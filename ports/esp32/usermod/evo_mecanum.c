@@ -7,10 +7,10 @@
 #include "evo_mecanum.h"
 
 #ifndef MIN
-#define MIN(a,b) ((a) < (b) ? (a) : (b))
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
 #endif
 #ifndef MAX
-#define MAX(a,b) ((a) > (b) ? (a) : (b))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif
 
 #define EVO_MECANUM_LOOP_MS (1)
@@ -26,8 +26,12 @@
 #define EVO_MECANUM_SYNC_CORRECTION_LIMIT_RATIO (0.60f)
 
 static inline int clamp_i(int v, int lo, int hi) {
-    if (v < lo) return lo;
-    if (v > hi) return hi;
+    if (v < lo) {
+        return lo;
+    }
+    if (v > hi) {
+        return hi;
+    }
     return v;
 }
 
@@ -40,8 +44,12 @@ static inline int obj_get_rounded_int(mp_obj_t obj) {
 }
 
 static inline float clamp_f(float v, float lo, float hi) {
-    if (v < lo) return lo;
-    if (v > hi) return hi;
+    if (v < lo) {
+        return lo;
+    }
+    if (v > hi) {
+        return hi;
+    }
     return v;
 }
 
@@ -194,7 +202,7 @@ static void mecanum_prepare_common(evo_mecanum_obj_t *self, evo_mecanum_exec_t *
     st->rrDir = (st->rrTarget == 0) ? 0 : (st->rrTarget > 0 ? 1 : -1);
 
     st->maxSpeed = MAX(MAX(abs_i(st->flTarget), abs_i(st->frTarget)),
-                      MAX(abs_i(st->rlTarget), abs_i(st->rrTarget)));
+        MAX(abs_i(st->rlTarget), abs_i(st->rrTarget)));
 
     if (st->maxSpeed > 0) {
         st->flRatio = (float)abs_i(st->flTarget) / (float)st->maxSpeed;
@@ -216,7 +224,7 @@ static void mecanum_prepare_common(evo_mecanum_obj_t *self, evo_mecanum_exec_t *
 }
 
 static void mecanum_get_abs_angles(evo_mecanum_obj_t *self, evo_mecanum_exec_t *st,
-                                   int *fl, int *fr, int *rl, int *rr) {
+    int *fl, int *fr, int *rl, int *rr) {
     *fl = abs_i((int)evo_motor_get_angle_deg(self->frontLeft) - st->flStart);
     *fr = abs_i((int)evo_motor_get_angle_deg(self->frontRight) - st->frStart);
     *rl = abs_i((int)evo_motor_get_angle_deg(self->rearLeft) - st->rlStart);
@@ -236,10 +244,22 @@ static int mecanum_angle_progress(evo_mecanum_obj_t *self, evo_mecanum_exec_t *s
 
     float sum = 0.0f;
     int count = 0;
-    if (st->flRatio > 0.0f) { sum += mecanum_virtual_progress_for_wheel(fl, st->flRatio); count++; }
-    if (st->frRatio > 0.0f) { sum += mecanum_virtual_progress_for_wheel(fr, st->frRatio); count++; }
-    if (st->rlRatio > 0.0f) { sum += mecanum_virtual_progress_for_wheel(rl, st->rlRatio); count++; }
-    if (st->rrRatio > 0.0f) { sum += mecanum_virtual_progress_for_wheel(rr, st->rrRatio); count++; }
+    if (st->flRatio > 0.0f) {
+        sum += mecanum_virtual_progress_for_wheel(fl, st->flRatio);
+        count++;
+    }
+    if (st->frRatio > 0.0f) {
+        sum += mecanum_virtual_progress_for_wheel(fr, st->frRatio);
+        count++;
+    }
+    if (st->rlRatio > 0.0f) {
+        sum += mecanum_virtual_progress_for_wheel(rl, st->rlRatio);
+        count++;
+    }
+    if (st->rrRatio > 0.0f) {
+        sum += mecanum_virtual_progress_for_wheel(rr, st->rrRatio);
+        count++;
+    }
 
     return (count == 0) ? 0 : (int)(sum / (float)count);
 }
@@ -256,19 +276,27 @@ static bool mecanum_degrees_complete(evo_mecanum_obj_t *self, evo_mecanum_exec_t
     int fl, fr, rl, rr;
     mecanum_get_abs_angles(self, st, &fl, &fr, &rl, &rr);
 
-    if (st->flRatio > 0.0f && fl < mecanum_target_degrees_for_ratio(st->degrees, st->flRatio)) { return false; }
-    if (st->frRatio > 0.0f && fr < mecanum_target_degrees_for_ratio(st->degrees, st->frRatio)) { return false; }
-    if (st->rlRatio > 0.0f && rl < mecanum_target_degrees_for_ratio(st->degrees, st->rlRatio)) { return false; }
-    if (st->rrRatio > 0.0f && rr < mecanum_target_degrees_for_ratio(st->degrees, st->rrRatio)) { return false; }
+    if (st->flRatio > 0.0f && fl < mecanum_target_degrees_for_ratio(st->degrees, st->flRatio)) {
+        return false;
+    }
+    if (st->frRatio > 0.0f && fr < mecanum_target_degrees_for_ratio(st->degrees, st->frRatio)) {
+        return false;
+    }
+    if (st->rlRatio > 0.0f && rl < mecanum_target_degrees_for_ratio(st->degrees, st->rlRatio)) {
+        return false;
+    }
+    if (st->rrRatio > 0.0f && rr < mecanum_target_degrees_for_ratio(st->degrees, st->rrRatio)) {
+        return false;
+    }
     return true;
 }
 
 static float mecanum_pid_step(evo_mecanum_obj_t *self,
-                              float err,
-                              float *prev,
-                              float *integ,
-                              float dt_s,
-                              float correction_limit) {
+    float err,
+    float *prev,
+    float *integ,
+    float dt_s,
+    float correction_limit) {
     *integ += err * dt_s;
     *integ = clamp_f(*integ, -EVO_MECANUM_SYNC_INTEGRAL_LIMIT, EVO_MECANUM_SYNC_INTEGRAL_LIMIT);
 
@@ -276,23 +304,23 @@ static float mecanum_pid_step(evo_mecanum_obj_t *self,
     *prev = err;
 
     float out = (self->kpSync * err) +
-                (self->kiSync * (*integ)) +
-                (self->kdSync * deriv);
+        (self->kiSync * (*integ)) +
+        (self->kdSync * deriv);
 
     return clamp_f(out, -correction_limit, correction_limit);
 }
 
 static int mecanum_apply_pid_to_wheel(evo_mecanum_obj_t *self,
-                                      int base_abs_speed,
-                                      int dir,
-                                      float ratio,
-                                      float ref_progress,
-                                      float wheel_progress,
-                                      float *prev,
-                                      float *integ,
-                                      float dt_s,
-                                      int correction_limit,
-                                      int maxSpeed) {
+    int base_abs_speed,
+    int dir,
+    float ratio,
+    float ref_progress,
+    float wheel_progress,
+    float *prev,
+    float *integ,
+    float dt_s,
+    int correction_limit,
+    int maxSpeed) {
     if (ratio <= 0.0f || dir == 0 || base_abs_speed <= 0) {
         *prev = 0.0f;
         *integ = 0.0f;
@@ -403,10 +431,22 @@ static void mecanum_apply_sync_speed(evo_mecanum_obj_t *self, evo_mecanum_exec_t
 
     float sum = 0.0f;
     int count = 0;
-    if (st->flRatio > 0.0f) { sum += flProg; count++; }
-    if (st->frRatio > 0.0f) { sum += frProg; count++; }
-    if (st->rlRatio > 0.0f) { sum += rlProg; count++; }
-    if (st->rrRatio > 0.0f) { sum += rrProg; count++; }
+    if (st->flRatio > 0.0f) {
+        sum += flProg;
+        count++;
+    }
+    if (st->frRatio > 0.0f) {
+        sum += frProg;
+        count++;
+    }
+    if (st->rlRatio > 0.0f) {
+        sum += rlProg;
+        count++;
+    }
+    if (st->rrRatio > 0.0f) {
+        sum += rrProg;
+        count++;
+    }
     float refProg = (count == 0) ? 0.0f : (sum / (float)count);
 
     int flBase = (int)((float)st->currentSpeed * st->flRatio);
@@ -417,17 +457,17 @@ static void mecanum_apply_sync_speed(evo_mecanum_obj_t *self, evo_mecanum_exec_t
     int correction_limit = MAX(1, (int)((float)MAX(1, st->currentSpeed) * EVO_MECANUM_SYNC_CORRECTION_LIMIT_RATIO));
 
     int fl = mecanum_apply_pid_to_wheel(self, flBase, st->flDir, st->flRatio,
-                                        refProg, flProg, &st->flErrPrev, &st->flErrInt,
-                                        dt_s, correction_limit, st->maxSpeed);
+        refProg, flProg, &st->flErrPrev, &st->flErrInt,
+        dt_s, correction_limit, st->maxSpeed);
     int fr = mecanum_apply_pid_to_wheel(self, frBase, st->frDir, st->frRatio,
-                                        refProg, frProg, &st->frErrPrev, &st->frErrInt,
-                                        dt_s, correction_limit, st->maxSpeed);
+        refProg, frProg, &st->frErrPrev, &st->frErrInt,
+        dt_s, correction_limit, st->maxSpeed);
     int rl = mecanum_apply_pid_to_wheel(self, rlBase, st->rlDir, st->rlRatio,
-                                        refProg, rlProg, &st->rlErrPrev, &st->rlErrInt,
-                                        dt_s, correction_limit, st->maxSpeed);
+        refProg, rlProg, &st->rlErrPrev, &st->rlErrInt,
+        dt_s, correction_limit, st->maxSpeed);
     int rr = mecanum_apply_pid_to_wheel(self, rrBase, st->rrDir, st->rrRatio,
-                                        refProg, rrProg, &st->rrErrPrev, &st->rrErrInt,
-                                        dt_s, correction_limit, st->maxSpeed);
+        refProg, rrProg, &st->rrErrPrev, &st->rrErrInt,
+        dt_s, correction_limit, st->maxSpeed);
 
     evo_motor_run_power_c(self->frontLeft,  fl);
     evo_motor_run_power_c(self->frontRight, fr);
@@ -477,11 +517,11 @@ static bool mecanum_step_move_degrees(evo_mecanum_obj_t *self, evo_mecanum_exec_
 }
 
 static void mecanum_run_move_degrees(evo_mecanum_obj_t *self,
-                                     int xSpeed,
-                                     int ySpeed,
-                                     int turnSpeed,
-                                     int degrees,
-                                     int stopBehavior) {
+    int xSpeed,
+    int ySpeed,
+    int turnSpeed,
+    int degrees,
+    int stopBehavior) {
     evo_mecanum_exec_t st;
     memset(&st, 0, sizeof(st));
     st.xSpeed = xSpeed;
@@ -536,12 +576,12 @@ static bool mecanum_step_move_time(evo_mecanum_obj_t *self, evo_mecanum_exec_t *
 }
 
 static void mecanum_run_move_time(evo_mecanum_obj_t *self,
-                                  int xSpeed,
-                                  int ySpeed,
-                                  int turnSpeed,
-                                  int timems,
-                                  int slowdowntime,
-                                  int stopBehavior) {
+    int xSpeed,
+    int ySpeed,
+    int turnSpeed,
+    int timems,
+    int slowdowntime,
+    int stopBehavior) {
     evo_mecanum_exec_t st;
     memset(&st, 0, sizeof(st));
     st.xSpeed = xSpeed;
@@ -566,9 +606,9 @@ static void mecanum_run_move_time(evo_mecanum_obj_t *self,
 }
 
 static mp_obj_t evo_mecanum_make_new(const mp_obj_type_t *type,
-                                     size_t n_args,
-                                     size_t n_kw,
-                                     const mp_obj_t *all_args) {
+    size_t n_args,
+    size_t n_kw,
+    const mp_obj_t *all_args) {
     enum { ARG_frontLeft, ARG_frontRight, ARG_rearLeft, ARG_rearRight };
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_frontLeft,  MP_ARG_REQUIRED | MP_ARG_OBJ, {.u_obj = MP_OBJ_NULL} },
@@ -579,14 +619,14 @@ static mp_obj_t evo_mecanum_make_new(const mp_obj_type_t *type,
 
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all_kw_array(n_args, n_kw, all_args,
-                              MP_ARRAY_SIZE(allowed_args), allowed_args, args);
+        MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
     evo_mecanum_obj_t *self = mp_obj_malloc(evo_mecanum_obj_t, type);
 
-    self->frontLeft  = get_native_motor(args[ARG_frontLeft].u_obj);
+    self->frontLeft = get_native_motor(args[ARG_frontLeft].u_obj);
     self->frontRight = get_native_motor(args[ARG_frontRight].u_obj);
-    self->rearLeft   = get_native_motor(args[ARG_rearLeft].u_obj);
-    self->rearRight  = get_native_motor(args[ARG_rearRight].u_obj);
+    self->rearLeft = get_native_motor(args[ARG_rearLeft].u_obj);
+    self->rearRight = get_native_motor(args[ARG_rearRight].u_obj);
 
     self->startSpeed = 800;
     self->endSpeed = 800;
@@ -864,4 +904,4 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_TYPE_FLAG_NONE,
     make_new, evo_mecanum_make_new,
     locals_dict, &evo_mecanum_locals_dict
-);
+    );

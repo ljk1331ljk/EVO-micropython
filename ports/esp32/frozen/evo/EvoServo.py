@@ -186,7 +186,9 @@ class EvoServo:
         elif pos > self._max_r:
             pos = self._max_r
 
-        pulse = (pos - self._min_r) * (self._max_p - self._min_p) // (self._max_r - self._min_r) + self._min_p
+        pulse = (pos - self._min_r) * (self._max_p - self._min_p) // (
+            self._max_r - self._min_r
+        ) + self._min_p
 
         if self._is_gpio:
             self._write_gpio_us(pulse)

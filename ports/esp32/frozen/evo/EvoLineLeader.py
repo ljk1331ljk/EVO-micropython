@@ -12,17 +12,17 @@ from I2CDevice import *
 
 
 # Registers
-SYSTEM_STATUS_REGISTER   = const(0x00)
-DATA_CFG_REGISTER        = const(0x02)
-OSR_CFG_REGISTER         = const(0x03)
-PIN_CFG_REGISTER         = const(0x05)
-GPIO_CFG_REGISTER        = const(0x07)
-GPO_DRIVE_CFG_REGISTER   = const(0x09)
-CHANNEL_SEL_REGISTER     = const(0x11)
+SYSTEM_STATUS_REGISTER = const(0x00)
+DATA_CFG_REGISTER = const(0x02)
+OSR_CFG_REGISTER = const(0x03)
+PIN_CFG_REGISTER = const(0x05)
+GPIO_CFG_REGISTER = const(0x07)
+GPO_DRIVE_CFG_REGISTER = const(0x09)
+CHANNEL_SEL_REGISTER = const(0x11)
 
 # Commands
 _CMD_WRITE_REGISTER = const(0x08)
-_CMD_READ_REGISTER  = const(0x10)
+_CMD_READ_REGISTER = const(0x10)
 
 
 class EvoLineLeader:

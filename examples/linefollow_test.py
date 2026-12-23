@@ -97,17 +97,11 @@ def run_selected_test():
     if TEST == "double_degrees":
         trace.doubleLineFollowDegrees(POWER, DEGREES, True)
     elif TEST == "single_left_degrees":
-        trace.singleLineFollowDegrees(
-            LEFT, POWER, LINE_THRESHOLD, DEGREES, True
-        )
+        trace.singleLineFollowDegrees(LEFT, POWER, LINE_THRESHOLD, DEGREES, True)
     elif TEST == "single_right_degrees":
-        trace.singleLineFollowDegrees(
-            RIGHT, POWER, LINE_THRESHOLD, DEGREES, True
-        )
+        trace.singleLineFollowDegrees(RIGHT, POWER, LINE_THRESHOLD, DEGREES, True)
     elif TEST == "double_both_junction":
-        trace.doubleLineFollowJunction(
-            POWER, BOTH, JUNCTION_THRESHOLD, True
-        )
+        trace.doubleLineFollowJunction(POWER, BOTH, JUNCTION_THRESHOLD, True)
     elif TEST == "single_left_right_junction":
         # Track using the left sensor and stop when the right sensor reaches
         # the black junction.

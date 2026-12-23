@@ -3,47 +3,54 @@ from I2CDevice import *
 import time
 
 _HUSKY_I2C_ADDR = const(0x32)
-_PROTO_ADDR     = const(0x11)
+_PROTO_ADDR = const(0x11)
 
 _HEADER_1 = const(0x55)
 _HEADER_2 = const(0xAA)
 
 # Request / return commands
-_CMD_REQUEST                 = const(0x20)
-_CMD_REQUEST_BLOCKS          = const(0x21)
-_CMD_REQUEST_ARROWS          = const(0x22)
-_CMD_REQUEST_LEARNED         = const(0x23)
-_CMD_REQUEST_BLOCKS_LEARNED  = const(0x24)
-_CMD_REQUEST_ARROWS_LEARNED  = const(0x25)
-_CMD_REQUEST_BY_ID           = const(0x26)
-_CMD_REQUEST_BLOCKS_BY_ID    = const(0x27)
-_CMD_REQUEST_ARROWS_BY_ID    = const(0x28)
-_CMD_RETURN_INFO             = const(0x29)
-_CMD_RETURN_BLOCK            = const(0x2A)
-_CMD_RETURN_ARROW            = const(0x2B)
-_CMD_REQUEST_KNOCK           = const(0x2C)
-_CMD_REQUEST_ALGORITHM       = const(0x2D)
-_CMD_RETURN_OK               = const(0x2E)
-_CMD_REQUEST_FORGET          = const(0x37)
-_CMD_REQUEST_IS_PRO          = const(0x3B)
-_CMD_RETURN_IS_PRO           = const(0x3B)
-_CMD_RETURN_BUSY             = const(0x3D)
-_CMD_RETURN_NEED_PRO         = const(0x3E)
+_CMD_REQUEST = const(0x20)
+_CMD_REQUEST_BLOCKS = const(0x21)
+_CMD_REQUEST_ARROWS = const(0x22)
+_CMD_REQUEST_LEARNED = const(0x23)
+_CMD_REQUEST_BLOCKS_LEARNED = const(0x24)
+_CMD_REQUEST_ARROWS_LEARNED = const(0x25)
+_CMD_REQUEST_BY_ID = const(0x26)
+_CMD_REQUEST_BLOCKS_BY_ID = const(0x27)
+_CMD_REQUEST_ARROWS_BY_ID = const(0x28)
+_CMD_RETURN_INFO = const(0x29)
+_CMD_RETURN_BLOCK = const(0x2A)
+_CMD_RETURN_ARROW = const(0x2B)
+_CMD_REQUEST_KNOCK = const(0x2C)
+_CMD_REQUEST_ALGORITHM = const(0x2D)
+_CMD_RETURN_OK = const(0x2E)
+_CMD_REQUEST_FORGET = const(0x37)
+_CMD_REQUEST_IS_PRO = const(0x3B)
+_CMD_RETURN_IS_PRO = const(0x3B)
+_CMD_RETURN_BUSY = const(0x3D)
+_CMD_RETURN_NEED_PRO = const(0x3E)
 
 
 # Algorithms
-ALGORITHM_FACE_RECOGNITION   = const(0)
-ALGORITHM_OBJECT_TRACKING    = const(1)
+ALGORITHM_FACE_RECOGNITION = const(0)
+ALGORITHM_OBJECT_TRACKING = const(1)
 ALGORITHM_OBJECT_RECOGNITION = const(2)
-ALGORITHM_LINE_TRACKING      = const(3)
-ALGORITHM_COLOR_RECOGNITION  = const(4)
-ALGORITHM_TAG_RECOGNITION    = const(5)
-ALGORITHM_OBJECT_CLASSIFY    = const(6)
+ALGORITHM_LINE_TRACKING = const(3)
+ALGORITHM_COLOR_RECOGNITION = const(4)
+ALGORITHM_TAG_RECOGNITION = const(5)
+ALGORITHM_OBJECT_CLASSIFY = const(6)
 
 
 class EvoHuskyLens:
-    def __init__(self, channel, i2c=I2CA, address=0x32, timeout_ms=200,
-                 keep_last_on_fail=True, auto_reconnect=True):
+    def __init__(
+        self,
+        channel,
+        i2c=I2CA,
+        address=0x32,
+        timeout_ms=200,
+        keep_last_on_fail=True,
+        auto_reconnect=True,
+    ):
         self.i2c = i2c
         self.channel = channel
         self.address = address
@@ -224,7 +231,7 @@ class EvoHuskyLens:
             first = self._read_frame()
             cmd = first[4]
             data_len = first[3]
-            payload = first[5:5 + data_len]
+            payload = first[5 : 5 + data_len]
 
             if cmd == _CMD_RETURN_BUSY:
                 raise OSError("HuskyLens busy")
@@ -251,7 +258,7 @@ class EvoHuskyLens:
                 frm = self._read_frame()
                 rcmd = frm[4]
                 rlen = frm[3]
-                rdat = frm[5:5 + rlen]
+                rdat = frm[5 : 5 + rlen]
                 result = self._parse_result(rcmd, rdat)
                 if result is not None:
                     temp_results.append(result)
@@ -282,7 +289,7 @@ class EvoHuskyLens:
         try:
             self._write_frame(_CMD_REQUEST_KNOCK)
             frame = self._read_frame()
-            ok = (frame[4] == _CMD_RETURN_OK)
+            ok = frame[4] == _CMD_RETURN_OK
             if ok:
                 self._mark_ok()
             else:
@@ -318,7 +325,7 @@ class EvoHuskyLens:
         try:
             self._write_frame(_CMD_REQUEST_FORGET)
             frame = self._read_frame()
-            ok = (frame[4] == _CMD_RETURN_OK)
+            ok = frame[4] == _CMD_RETURN_OK
             if ok:
                 self._mark_ok()
             else:
@@ -337,7 +344,7 @@ class EvoHuskyLens:
                 return False
 
             data_len = frame[3]
-            data = frame[5:5 + data_len]
+            data = frame[5 : 5 + data_len]
             self._mark_ok()
             return self._u16(data[0], data[1]) == 1
         except Exception as e:
@@ -456,12 +463,18 @@ if __name__ == "__main__":
         ok = husky.requestBlocks()
 
         print(
-            "ok:", ok,
-            "connected:", husky.connected(),
-            "count:", husky.count(),
-            "learned:", husky.countLearnedIDs(),
-            "frame:", husky.frameNumber(),
-            "err:", husky.lastError()
+            "ok:",
+            ok,
+            "connected:",
+            husky.connected(),
+            "count:",
+            husky.count(),
+            "learned:",
+            husky.countLearnedIDs(),
+            "frame:",
+            husky.frameNumber(),
+            "err:",
+            husky.lastError(),
         )
 
         block = husky.getFirstBlock()

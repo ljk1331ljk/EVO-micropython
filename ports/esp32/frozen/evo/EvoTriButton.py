@@ -3,7 +3,6 @@ import time
 
 
 class EvoTriButton:
-
     # Thresholds copied from Arduino library
     _button_lows = (0, 600, 1100, 1800)
     _button_highs = (0, 800, 1300, 2100)

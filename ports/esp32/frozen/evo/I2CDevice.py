@@ -45,10 +45,7 @@ class I2CDevice:
             return
 
         if self.current_channel != channel:
-            self.i2c.writeto(
-                self.multiplexer_address,
-                bytes([1 << channel])
-            )
+            self.i2c.writeto(self.multiplexer_address, bytes([1 << channel]))
 
             self.current_channel = channel
 
@@ -108,6 +105,7 @@ class I2CDevice:
             self.i2c.writeto_mem(address, memaddr, data)
         finally:
             self.busy = False
+
 
 I2CA = I2CDevice("I2CA")
 I2CB = I2CDevice("I2CB")

@@ -228,10 +228,10 @@ static gpio_num_t evo_get_gpio(mp_obj_t pin_obj) {
 static bool evo_gpio_is_pressed(gpio_num_t pin) {
     gpio_config_t io = {
         .pin_bit_mask = 1ULL << pin,
-        .mode = GPIO_MODE_INPUT,
-        .pull_up_en = GPIO_PULLUP_ENABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE,
+            .mode = GPIO_MODE_INPUT,
+            .pull_up_en = GPIO_PULLUP_ENABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE,
     };
     esp_err_t err = gpio_config(&io);
     if (err != ESP_OK) {
@@ -503,14 +503,14 @@ static mp_obj_t evo_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args)
                 : dict_get_default(download, MP_QSTR_adv_interval_us, mp_obj_new_int(EVO_DOWNLOAD_ADV_INTERVAL_US)),
             EVO_DOWNLOAD_ADV_INTERVAL_US,
             20000
-        );
+            );
 
         bool debug = obj_to_bool(
             vals[ARG_debug].u_obj != MP_OBJ_NULL
                 ? vals[ARG_debug].u_obj
                 : dict_get_default(download, MP_QSTR_debug, mp_obj_new_bool(EVO_DOWNLOAD_DEBUG)),
             EVO_DOWNLOAD_DEBUG
-        );
+            );
 
         int ack_every = obj_to_int(
             vals[ARG_ack_every].u_obj != MP_OBJ_NULL
@@ -518,14 +518,14 @@ static mp_obj_t evo_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args)
                 : dict_get_default(download, MP_QSTR_ack_every, mp_obj_new_int(EVO_DOWNLOAD_ACK_EVERY)),
             EVO_DOWNLOAD_ACK_EVERY,
             1
-        );
+            );
 
         bool sensor_streaming = obj_to_bool(
             vals[ARG_sensor_streaming].u_obj != MP_OBJ_NULL
                 ? vals[ARG_sensor_streaming].u_obj
                 : dict_get_default(download, MP_QSTR_sensor_streaming, mp_obj_new_bool(EVO_DOWNLOAD_SENSOR_STREAMING)),
             EVO_DOWNLOAD_SENSOR_STREAMING
-        );
+            );
 
         int sensor_tick_ms = obj_to_int(
             vals[ARG_sensor_tick_ms].u_obj != MP_OBJ_NULL
@@ -533,7 +533,7 @@ static mp_obj_t evo_init(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args)
                 : dict_get_default(download, MP_QSTR_sensor_tick_ms, mp_obj_new_int(EVO_DOWNLOAD_SENSOR_TICK_MS)),
             EVO_DOWNLOAD_SENSOR_TICK_MS,
             20
-        );
+            );
 
         mp_obj_t call_args[12] = {
             MP_OBJ_NEW_QSTR(MP_QSTR_name), name,

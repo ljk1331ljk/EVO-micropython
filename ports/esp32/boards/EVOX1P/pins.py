@@ -8,7 +8,7 @@ GPIO1B = const(4)
 GPIO2A = const(7)
 GPIO2B = const(6)
 
-#Servo 
+# Servo
 SERVO1 = const(15)
 SERVO2 = const(16)
 SERVO3 = const(17)

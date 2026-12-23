@@ -1,4 +1,5 @@
 """Host regression test: python3 tools/tests/test_motor_stall.py (requires cc)."""
+
 from pathlib import Path
 import subprocess
 import tempfile
@@ -7,8 +8,7 @@ from test_motorpair_stall import function
 
 
 def main():
-    source = (Path(__file__).resolve().parents[2] /
-              "ports/esp32/usermod/evo_motor.c").read_text()
+    source = (Path(__file__).resolve().parents[2] / "ports/esp32/usermod/evo_motor.c").read_text()
     harness = r"""
 #include <assert.h>
 #include <stdbool.h>
@@ -51,9 +51,17 @@ static void evo_motor_run_speed_control_c(evo_motor_obj_t *m, float p) {
     if (p == 0) stops++; else commands++;
 }
 """
-    for name in ("motor_clear_stall", "motor_check_stall", "evo_motor_clearStall",
-                 "evo_motor_getStalled", "evo_motor_runPower", "evo_motor_run",
-                 "evo_motor_runSpeed", "evo_motor_runTime", "evo_motor_runAngle"):
+    for name in (
+        "motor_clear_stall",
+        "motor_check_stall",
+        "evo_motor_clearStall",
+        "evo_motor_getStalled",
+        "evo_motor_runPower",
+        "evo_motor_run",
+        "evo_motor_runSpeed",
+        "evo_motor_runTime",
+        "evo_motor_runAngle",
+    ):
         harness += function(source, name) + "\n"
     harness += r"""
 int main(void) {
@@ -114,8 +122,19 @@ int main(void) {
     with tempfile.TemporaryDirectory() as temp:
         path = Path(temp)
         (path / "stall.c").write_text(harness)
-        subprocess.run(["cc", "-std=c99", "-Wall", "-Wextra", "-Werror",
-                        str(path / "stall.c"), "-o", str(path / "stall")], check=True)
+        subprocess.run(
+            [
+                "cc",
+                "-std=c99",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                str(path / "stall.c"),
+                "-o",
+                str(path / "stall"),
+            ],
+            check=True,
+        )
         subprocess.run([str(path / "stall")], check=True)
 
 

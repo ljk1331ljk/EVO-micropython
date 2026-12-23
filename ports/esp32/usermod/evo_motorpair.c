@@ -7,10 +7,10 @@
 #include "evo_motorpair.h"
 
 #ifndef MIN
-#define MIN(a,b) ((a) < (b) ? (a) : (b))
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
 #endif
 #ifndef MAX
-#define MAX(a,b) ((a) > (b) ? (a) : (b))
+#define MAX(a, b) ((a) > (b) ? (a) : (b))
 #endif
 
 #define EVO_PAIR_LOOP_MS (1)
@@ -26,8 +26,12 @@
 #endif
 
 static inline int clamp_i(int v, int lo, int hi) {
-    if (v < lo) return lo;
-    if (v > hi) return hi;
+    if (v < lo) {
+        return lo;
+    }
+    if (v > hi) {
+        return hi;
+    }
     return v;
 }
 
@@ -44,8 +48,12 @@ static inline int motor_angle_int(evo_motor_obj_t *m) {
 }
 
 static inline float clamp_f(float v, float lo, float hi) {
-    if (v < lo) return lo;
-    if (v > hi) return hi;
+    if (v < lo) {
+        return lo;
+    }
+    if (v > hi) {
+        return hi;
+    }
     return v;
 }
 
@@ -162,7 +170,7 @@ static float pair_get_imu_raw_heading(evo_motorpair_obj_t *self) {
     }
     return (float)mp_obj_get_float(
         mp_call_method_n_kw(0, 0, self->imuHeadingMethod)
-    );
+        );
 }
 
 // Return the shortest signed angular displacement from target to heading.
@@ -188,7 +196,7 @@ static void pair_clear_stall(evo_motorpair_obj_t *self) {
 
 static void pair_prepare_common(evo_motorpair_obj_t *self, evo_pair_exec_t *st) {
     pair_clear_stall(self);
-    st->leftDir  = (st->leftSpeed  == 0) ? 0 : (st->leftSpeed  > 0 ? 1 : -1);
+    st->leftDir = (st->leftSpeed == 0) ? 0 : (st->leftSpeed > 0 ? 1 : -1);
     st->rightDir = (st->rightSpeed == 0) ? 0 : (st->rightSpeed > 0 ? 1 : -1);
     st->maxSpeed = MAX(st->leftSpeed * st->leftDir, st->rightSpeed * st->rightDir);
 
@@ -204,7 +212,7 @@ static void pair_prepare_common(evo_motorpair_obj_t *self, evo_pair_exec_t *st) 
             st->leftPowerRatio = fabsf((float)st->leftSpeed / (float)st->rightSpeed);
         }
     } else {
-        st->leftPowerRatio  = (st->leftSpeed == 0) ? 0.0f : 1.0f;
+        st->leftPowerRatio = (st->leftSpeed == 0) ? 0.0f : 1.0f;
         st->rightPowerRatio = (st->rightSpeed == 0) ? 0.0f : 1.0f;
     }
 
@@ -248,7 +256,7 @@ static bool pair_is_stalled(evo_motorpair_obj_t *self, evo_pair_exec_t *st) {
     st->lastRightPosition = right;
     bool stalled = self->stallTimeoutMs != 0
         && ((st->leftSpeed != 0
-                && (uint32_t)(now - st->lastLeftUpdateMs) >= self->stallTimeoutMs)
+            && (uint32_t)(now - st->lastLeftUpdateMs) >= self->stallTimeoutMs)
             || (st->rightSpeed != 0
                 && (uint32_t)(now - st->lastRightUpdateMs) >= self->stallTimeoutMs));
     if (stalled) {
@@ -300,7 +308,7 @@ static int pair_calc_degrees_profile_speed(evo_motorpair_obj_t *self, evo_pair_e
             st->startSpeed + ((st->maxSpeed - st->startSpeed) * progress) / st->accelDist,
             st->startSpeed,
             st->maxSpeed
-        );
+            );
     }
 
     if (st->decelDist <= 0 || st->decel <= 0) {
@@ -319,7 +327,7 @@ static int pair_calc_degrees_profile_speed(evo_motorpair_obj_t *self, evo_pair_e
         st->maxSpeed - ((st->maxSpeed - st->endSpeed) * decelProgress) / st->decelDist,
         st->endSpeed,
         st->maxSpeed
-    );
+        );
 }
 
 static int pair_calc_time_profile_speed(evo_motorpair_obj_t *self, evo_pair_exec_t *st, int elapsed) {
@@ -391,7 +399,7 @@ static void pair_apply_speed_and_sync(evo_motorpair_obj_t *self, evo_pair_exec_t
                     (int)roundf(output),
                     -EVO_PWM_MAX,
                     EVO_PWM_MAX
-                );
+                    );
                 st->imuPError = error;
                 st->imuPrevMs = now;
                 st->imuHasPrevious = true;
@@ -399,8 +407,8 @@ static void pair_apply_speed_and_sync(evo_motorpair_obj_t *self, evo_pair_exec_t
             sync = st->imuCorrection;
         } else {
             sync = st->encError * self->kpSync
-                 + (st->encError - st->encPError) * self->kdSync
-                 + st->integralSum * self->kiSync;
+                + (st->encError - st->encPError) * self->kdSync
+                + st->integralSum * self->kiSync;
         }
 
         st->lSpeed = (int)((st->speed * st->leftPowerRatio) - sync) * st->leftDir;
@@ -421,11 +429,15 @@ static void pair_update_encoder_state(evo_motorpair_obj_t *self, evo_pair_exec_t
     int a1 = motor_angle_int(self->m1);
     int a2 = motor_angle_int(self->m2);
 
-    int leftEnc  = (st->leftPowerRatioInv == 0.0f) ? 0 : (int)((float)a1 * st->leftPowerRatioInv) * st->leftDir;
+    int leftEnc = (st->leftPowerRatioInv == 0.0f) ? 0 : (int)((float)a1 * st->leftPowerRatioInv) * st->leftDir;
     int rightEnc = (st->rightPowerRatioInv == 0.0f) ? 0 : (int)((float)a2 * st->rightPowerRatioInv) * st->rightDir;
 
-    if (leftEnc < 0) { leftEnc = -leftEnc; }
-    if (rightEnc < 0) { rightEnc = -rightEnc; }
+    if (leftEnc < 0) {
+        leftEnc = -leftEnc;
+    }
+    if (rightEnc < 0) {
+        rightEnc = -rightEnc;
+    }
 
     if (st->leftSpeed != 0 && st->rightSpeed != 0) {
         st->enc = (leftEnc + rightEnc) / 2;
@@ -524,10 +536,10 @@ static bool pair_step_move_degrees(evo_motorpair_obj_t *self, evo_pair_exec_t *s
 }
 
 static void pair_run_move_degrees(evo_motorpair_obj_t *self,
-                                  int leftSpeed,
-                                  int rightSpeed,
-                                  int degrees,
-                                  int stopBehavior) {
+    int leftSpeed,
+    int rightSpeed,
+    int degrees,
+    int stopBehavior) {
     evo_pair_exec_t st;
     st.leftSpeed = leftSpeed;
     st.rightSpeed = rightSpeed;
@@ -614,11 +626,11 @@ static bool pair_step_move_time(evo_motorpair_obj_t *self, evo_pair_exec_t *st) 
 }
 
 static void pair_run_move_time(evo_motorpair_obj_t *self,
-                               int leftSpeed,
-                               int rightSpeed,
-                               int timems,
-                               int slowdowntime,
-                               int stopBehavior) {
+    int leftSpeed,
+    int rightSpeed,
+    int timems,
+    int slowdowntime,
+    int stopBehavior) {
     evo_pair_exec_t st;
     st.leftSpeed = leftSpeed;
     st.rightSpeed = rightSpeed;
@@ -642,9 +654,9 @@ static void pair_run_move_time(evo_motorpair_obj_t *self,
 }
 
 static mp_obj_t evo_motorpair_make_new(const mp_obj_type_t *type,
-                                       size_t n_args,
-                                       size_t n_kw,
-                                       const mp_obj_t *all_args) {
+    size_t n_args,
+    size_t n_kw,
+    const mp_obj_t *all_args) {
     enum { ARG_m1, ARG_m2, ARG_imu };
     static const mp_arg_t allowed_args[] = {
         { MP_QSTR_m1, MP_ARG_REQUIRED | MP_ARG_OBJ, {.u_obj = MP_OBJ_NULL} },
@@ -654,7 +666,7 @@ static mp_obj_t evo_motorpair_make_new(const mp_obj_type_t *type,
 
     mp_arg_val_t args[MP_ARRAY_SIZE(allowed_args)];
     mp_arg_parse_all_kw_array(n_args, n_kw, all_args,
-                              MP_ARRAY_SIZE(allowed_args), allowed_args, args);
+        MP_ARRAY_SIZE(allowed_args), allowed_args, args);
 
     evo_motorpair_obj_t *self = mp_obj_malloc(evo_motorpair_obj_t, type);
 
@@ -1071,10 +1083,10 @@ static mp_obj_t mp_straight(size_t n_args, const mp_obj_t *args) {
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_straight_obj, 3, 5, mp_straight);
 
 static void pair_run_turn_degrees_pd(evo_motorpair_obj_t *self,
-                                     int maxPower,
-                                     int direction,
-                                     int degrees,
-                                     int stopBehavior) {
+    int maxPower,
+    int direction,
+    int degrees,
+    int stopBehavior) {
     evo_pair_exec_t st;
     st.leftSpeed = maxPower * direction;
     st.rightSpeed = -maxPower * direction;
@@ -1135,7 +1147,7 @@ static mp_obj_t mp_turn(size_t n_args, const mp_obj_t *args) {
             direction,
             (int)roundf(fabsf(angle)),
             stopBehavior
-        );
+            );
         return mp_const_none;
     }
 
@@ -1239,7 +1251,7 @@ static mp_obj_t mp_turn(size_t n_args, const mp_obj_t *args) {
             int minPower = MIN(
                 correctionLimit,
                 MAX(self->m1->speed_min_power, self->m2->speed_min_power)
-            );
+                );
             turnPower = clamp_i((int)roundf(pidOutput), -correctionLimit, correctionLimit);
             if (error > 0.0f && turnPower < minPower) {
                 turnPower = minPower;
@@ -1258,12 +1270,12 @@ static mp_obj_t mp_turn(size_t n_args, const mp_obj_t *args) {
             (magnitude - sync) * commandDirection,
             -maxPower,
             maxPower
-        );
+            );
         int rightPower = clamp_i(
             -(magnitude + sync) * commandDirection,
             -maxPower,
             maxPower
-        );
+            );
 
         evo_motor_run_power_c(self->m1, leftPower);
         evo_motor_run_power_c(self->m2, rightPower);
@@ -1345,4 +1357,4 @@ MP_DEFINE_CONST_OBJ_TYPE(
     MP_TYPE_FLAG_NONE,
     make_new, evo_motorpair_make_new,
     locals_dict, &evo_motorpair_locals_dict
-);
+    );
