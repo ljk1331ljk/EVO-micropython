@@ -1,4 +1,4 @@
-# EvolutionX1E V4.0 (frozen). Motors M1..M6 are on the RP2354B motor controller,
+# EvoX1EV2 (frozen). Motors M1..M6 are on the RP2354B motor controller,
 # which the firmware drives over SPI, so they have no pins here.
 from micropython import const
 from machine import I2C, Pin

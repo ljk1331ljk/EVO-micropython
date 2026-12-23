@@ -330,7 +330,7 @@ class EvoMotorPair:
 
     def _no_wait(self, wait):
         if not wait:
-            raise NotImplementedError("wait=False needs the EvolutionX1E V4.0")
+            raise NotImplementedError("wait=False needs the EvoX1EV2")
 
     def straight(self, distance, then=Stop.HOLD, wait=True):
         self._no_wait(wait)

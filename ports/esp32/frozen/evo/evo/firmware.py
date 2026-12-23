@@ -1,4 +1,4 @@
-"""Checks and updates the firmware of the V4.0's RP2354B motor controller.
+"""Checks and updates the firmware of the EvoX1EV2's RP2354B motor controller.
 
     from evo import firmware
     firmware.check()

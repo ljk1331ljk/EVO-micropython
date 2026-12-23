@@ -1,4 +1,4 @@
-"""EvoMotor and EvoMotorPair for the EvolutionX1E V4.0.
+"""EvoMotor and EvoMotorPair for the EvoX1EV2.
 
 The motion controller is native and runs at 100 Hz in its own task, so it
 keeps running while the program does other things. Needs RP2354B firmware 1.3.

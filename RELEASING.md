@@ -47,7 +47,7 @@ For each board that the change can affect:
 - [ ] Ctrl-C and a soft reset stop the motors.
 - [ ] Uploading a program over USB and Bluetooth still works.
 
-The EvolutionX1E V4.0 also needs RP2354B firmware 1.3 or newer.
+The EvoX1EV2 also needs RP2354B firmware 1.3 or newer.
 
 ## Warnings
 

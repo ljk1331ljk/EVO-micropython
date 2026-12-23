@@ -1,4 +1,4 @@
-EvolutionX1E V4.0: ESP32-S3 with an RP2354B motor controller for six motors.
+EvoX1EV2: ESP32-S3 with an RP2354B motor controller for six motors.
 
 Build the Octal-SPIRAM variant, as for the EVO-X1E:
 

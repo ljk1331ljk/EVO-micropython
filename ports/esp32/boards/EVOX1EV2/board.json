@@ -20,7 +20,7 @@
         "evox1e.jpg"
     ],
     "mcu": "esp32s3",
-    "product": "EVO-X1E V4.0 Robotics Controller",
+    "product": "EvoX1EV2 Robotics Controller",
     "thumbnail": "evox1e-thumb.jpg",
     "url": "https://github.com/ljk1331ljk/EVO-arduino",
     "vendor": "TribalStudioz",

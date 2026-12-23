@@ -1,5 +1,5 @@
 # Made by tools/evo_rp2354_image.py. Do not edit.
-# Firmware for the RP2354B motor controller of the EvolutionX1E V4.0.
+# Firmware for the RP2354B motor controller of the EvoX1EV2.
 VERSION = (1, 3)
 CRC = 0x3B33D21B
 IMAGE = (
