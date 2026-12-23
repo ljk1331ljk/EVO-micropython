@@ -23,7 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - id: matrix
-        run: echo "matrix=$(jq -c '{include: .}' .github/firmware-release-matrix.json)" >> "${GITHUB_OUTPUT}"
+        run: |
+          echo "matrix=$(jq -c '{include: .}' .github/firmware-release-matrix.json)" >> "${GITHUB_OUTPUT}"
 
   build:
     needs: prepare
