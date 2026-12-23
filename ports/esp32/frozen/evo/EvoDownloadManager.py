@@ -18,14 +18,19 @@ from micropython import const
 # Easy BLE size setting
 # ============================================================================
 
-MTU_SIZE = 20
+# The ATT MTU offered to the central. 247 fills one BLE data-length-extension
+# packet. The link uses the smaller of this and what the central offers.
+PREFERRED_MTU = 247
 
+# Bytes per write or notification until an MTU exchange raises it (MTU 23 - 3).
+DEFAULT_ATT_PAYLOAD = 20
+
+# Pause between the pieces of a message that does not fit one notification.
 NOTIFY_CHUNK_DELAY_MS = 8
 NOTIFY_YIELD_EVERY = 4
 # DATA frame format is:
 #   4 bytes seq + 4 bytes offset + payload
 DATA_HEADER_SIZE = 8
-DATA_PAYLOAD_SIZE = max(1, MTU_SIZE - DATA_HEADER_SIZE)
 
 
 # ============================================================================
@@ -762,6 +767,7 @@ NOTIFY_UUID = bluetooth.UUID("6E400004-B5A3-F393-E0A9-E50E24DCCA9E")
 _IRQ_CENTRAL_CONNECT = const(1)
 _IRQ_CENTRAL_DISCONNECT = const(2)
 _IRQ_GATTS_WRITE = const(3)
+_IRQ_MTU_EXCHANGED = const(21)
 
 
 # ============================================================================
@@ -859,12 +865,14 @@ class EvoDownloadManager:
         except Exception:
             pass
 
-        # If the MicroPython build supports MTU config, this will attempt it.
-        # If unsupported, the manager still uses MTU_SIZE for safe chunking.
+        # If unsupported, the MTU stays at the default and transfers use
+        # DEFAULT_ATT_PAYLOAD bytes at a time.
         try:
-            self._ble.config(mtu=MTU_SIZE)
+            self._ble.config(mtu=PREFERRED_MTU)
         except Exception:
             pass
+
+        self._att_payload = DEFAULT_ATT_PAYLOAD
 
         self._ble.irq(self._irq)
 
@@ -893,6 +901,10 @@ class EvoDownloadManager:
                 ),
             ),
         ))
+
+        # A characteristic holds only 20 bytes unless its buffer is enlarged,
+        # and longer writes are cut off.
+        self._ble.gatts_set_buffer(self._h_data, PREFERRED_MTU - 3)
 
         self._conn_handle = None
 
@@ -951,7 +963,7 @@ class EvoDownloadManager:
         self._sensor_timer = None
         self._sensor_work_scheduled = False
 
-        _log(self._debug, "initialised", self._name, "MTU_SIZE", MTU_SIZE)
+        _log(self._debug, "initialised", self._name, "PREFERRED_MTU", PREFERRED_MTU)
 
     # -------------------------------------------------------------------------
     # BLE advertise
@@ -1008,11 +1020,16 @@ class EvoDownloadManager:
                 "type": "CONNECTED",
             })
 
+        elif event == _IRQ_MTU_EXCHANGED:
+            conn_handle, mtu = data
+            self._att_payload = max(DEFAULT_ATT_PAYLOAD, min(mtu, PREFERRED_MTU) - 3)
+
         elif event == _IRQ_CENTRAL_DISCONNECT:
             conn_handle, addr_type, addr = data
 
             if self._conn_handle == conn_handle:
                 self._conn_handle = None
+                self._att_payload = DEFAULT_ATT_PAYLOAD
 
             self._abort_put("DISCONNECTED", notify=False, remove_tmp=False)
             self._sensor_stream_stop({})
@@ -1092,9 +1109,10 @@ class EvoDownloadManager:
             payload = b'{"op":"ERROR","code":"NOTIFY_SERIALIZE"}\n'
 
         sent = 0
+        size = self._att_payload
 
-        for i in range(0, len(payload), MTU_SIZE):
-            chunk = payload[i:i + MTU_SIZE]
+        for i in range(0, len(payload), size):
+            chunk = payload[i:i + size]
 
             try:
                 self._ble.gatts_notify(
@@ -1105,6 +1123,10 @@ class EvoDownloadManager:
                 sent += 1
             except Exception:
                 # Cannot safely notify an error here because notify itself failed.
+                break
+
+            # No pause after the last piece: the central is waiting for it.
+            if i + size >= len(payload):
                 break
 
             utime.sleep_ms(NOTIFY_CHUNK_DELAY_MS)
@@ -1135,11 +1157,13 @@ class EvoDownloadManager:
         except Exception:
             txt = "<console_write stringify failed>"
 
-        for i in range(0, len(txt), MTU_SIZE):
+        size = self._att_payload
+
+        for i in range(0, len(txt), size):
             self._notify_json({
                 "op": "CONSOLE",
                 "stream": stream,
-                "text": txt[i:i + MTU_SIZE],
+                "text": txt[i:i + size],
             })
 
         return True
@@ -1147,6 +1171,9 @@ class EvoDownloadManager:
     # -------------------------------------------------------------------------
     # Control command parsing
     # -------------------------------------------------------------------------
+
+    def _data_payload_size(self):
+        return self._att_payload - DATA_HEADER_SIZE
 
     def _ctrl_idle_reset_if_needed(self):
         now = utime.ticks_ms()
@@ -1333,8 +1360,8 @@ class EvoDownloadManager:
                 "capabilities": {
                     "multiple_programs": multi,
                 },
-                "mtu_size": MTU_SIZE,
-                "data_payload_size": DATA_PAYLOAD_SIZE,
+                "mtu_size": self._att_payload,
+                "data_payload_size": self._data_payload_size(),
                 "ack_every": self._ack_every,
             })
             return
@@ -1355,8 +1382,8 @@ class EvoDownloadManager:
                 "capabilities": {
                     "multiple_programs": multi,
                 },
-                "mtu_size": MTU_SIZE,
-                "data_payload_size": DATA_PAYLOAD_SIZE,
+                "mtu_size": self._att_payload,
+                "data_payload_size": self._data_payload_size(),
                 "root_only": not multi["supported"],
                 "list_root_only": False,
                 "py_only": True,
@@ -1540,8 +1567,8 @@ class EvoDownloadManager:
                     "path": path,
                     "tmp_path": tmp_path,
                     "offset": offset,
-                    "data_payload_size": DATA_PAYLOAD_SIZE,
-                    "mtu_size": MTU_SIZE,
+                    "data_payload_size": self._data_payload_size(),
+                    "mtu_size": self._att_payload,
                     "crc32_chunks": self._put_crc32_chunks,
                     "safe_write": True,
                     "root_only": not _programs_enabled(),
@@ -2101,6 +2128,12 @@ def console_print(*args, sep=" ", end="\n", stream="stdout"):
     return console_write(s, stream=stream)
 
 
+def _current_att_payload():
+    if _service_instance is None:
+        return DEFAULT_ATT_PAYLOAD
+    return _service_instance._att_payload
+
+
 def status():
     cfg = _cfg_load()
     multi = _program_capabilities()
@@ -2115,8 +2148,8 @@ def status():
             "multiple_programs": multi,
         },
         "adv_interval_us": cfg.get("adv_interval_us"),
-        "mtu_size": MTU_SIZE,
-        "data_payload_size": DATA_PAYLOAD_SIZE,
+        "mtu_size": _current_att_payload(),
+        "data_payload_size": _current_att_payload() - DATA_HEADER_SIZE,
         "ack_every": cfg.get("ack_every", 1),
         "sensor_streaming": cfg.get("sensor_streaming", True),
         "sensor_tick_ms": cfg.get("sensor_tick_ms", 50),
