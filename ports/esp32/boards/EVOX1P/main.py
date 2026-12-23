@@ -294,8 +294,9 @@ def run_project(project_name):
 
 
 def note_held_buttons():
-    for btn in (left_btn, right_btn, select_btn):
-        button_pressed(btn)
+    if STAYS_CONNECTED:
+        for btn in (left_btn, right_btn, select_btn):
+            button_pressed(btn)
 
 
 def wait_for_select(seen):
