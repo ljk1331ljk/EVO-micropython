@@ -26,6 +26,8 @@ runs it. Ctrl-C leaves the menu. A `main.py` in the root folder does not run.
 Programs are stored as `/programs/<name>/main.py`, with any modules they import
 beside it. A Bluetooth download does not restart the board: the connection stays
 up, a running program is stopped (`KeyboardInterrupt`), the motors are stopped
-and the new program is selected in the menu. Timers or pins that a program set up
+and the new program starts by itself, as soon as its `main.py` has arrived. When
+it ends, the menu has it selected. A sender can put `"run": false` in `PUT_END`
+to only save it. Timers or pins that a program set up
 itself can linger until the reset button is pressed, and a program that uses a
 Bluetooth gamepad cannot receive downloads while it runs.

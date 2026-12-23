@@ -638,6 +638,15 @@ def _firmware_version():
         return None
 
 
+def _menu_board():
+    try:
+        import pins
+
+        return bool(getattr(pins, "KEEP_CONNECTED", False))
+    except Exception:
+        return False
+
+
 def _program_capabilities():
     supported = _programs_enabled()
 
@@ -938,6 +947,8 @@ class EvoDownloadManager:
         self._CTRL_MAX_BUF = 4096
         self._CTRL_IDLE_RESET_MS = 4000
         self._uploaded = []  # files received since the last RESET
+        self._run_next = None  # the program among them that is to be run
+        self._run_next = None  # the program among them that is to be run
 
         self._supports = [
             "HELLO",
@@ -1037,6 +1048,7 @@ class EvoDownloadManager:
             self._conn_handle = conn_handle
             self.stop_advertising()
             self._uploaded = []
+            self._run_next = None
             self._queue_overflow_reported = False
 
             self._notify_json(
@@ -1388,6 +1400,43 @@ class EvoDownloadManager:
     # -------------------------------------------------------------------------
     # Commands
     # -------------------------------------------------------------------------
+
+    def _handle_reset(self, cmd):
+        self._sensor_stream_stop({})
+        # A soft reset restarts MicroPython but can leave external I2C
+        # peripherals, such as the motor PCA9685, in a stale state after a
+        # downloaded program has run. Default to a full board reset after
+        # uploads so each run starts like the first run after flashing.
+        mode = cmd.get("mode", "hard")
+        uploaded, self._uploaded = self._uploaded, []
+        run_next, self._run_next = self._run_next, None
+
+        # A board with a program menu only has to show new programs, so
+        # it stays connected. Anything else still needs the restart.
+        if EvoPrograms.menu_active and uploaded and all(map(_is_program_file, uploaded)):
+            self._notify_json({"op": "RESETTING", "mode": mode, "restart": False})
+            return
+
+        # The menu was stopped, over USB for one. It returns after the
+        # restart and then runs the download.
+        if run_next is not None and _menu_board():
+            try:
+                EvoPrograms.run_after_restart(PROGRAMS_ROOT, run_next)
+            except OSError:
+                pass
+
+        self._notify_json(
+            {
+                "op": "RESETTING",
+                "mode": mode,
+            }
+        )
+        utime.sleep_ms(80)
+
+        if mode == "hard":
+            machine.reset()
+        else:
+            machine.soft_reset()
 
     def _handle_cmd(self, cmd):
         op = str(cmd.get("op", "")).strip().upper()
@@ -1748,6 +1797,14 @@ class EvoDownloadManager:
                 self._put_expected_crc32 = None
                 self._put_crc32_chunks = False
 
+                # main.py is sent last, so the program is now complete.
+                program = _program_name_from_path(final_path)
+                if final_path != "%s/%s/%s" % (PROGRAMS_ROOT, program, PROGRAM_MAIN_FILE):
+                    program = None
+                run = program is not None and bool(cmd.get("run", True))
+                if run:
+                    self._run_next = program
+
                 self._notify_json(
                     {
                         "op": "PUT_OK",
@@ -1757,8 +1814,13 @@ class EvoDownloadManager:
                         "reset_required": True,
                         "is_main": final_path == "/main.py",
                         "is_boot": final_path == "/boot.py",
+                        "autorun": run and EvoPrograms.menu_active,
                     }
                 )
+
+                # Last, as it stops the program that is running.
+                if run and EvoPrograms.menu_active:
+                    EvoPrograms.downloaded(program)
 
             except Exception as e:
                 self._abort_put("PUT_END_FAIL", notify=True, remove_tmp=False)
@@ -1773,34 +1835,7 @@ class EvoDownloadManager:
             return
 
         if op == "RESET":
-            self._sensor_stream_stop({})
-            # A soft reset restarts MicroPython but can leave external I2C
-            # peripherals, such as the motor PCA9685, in a stale state after a
-            # downloaded program has run. Default to a full board reset after
-            # uploads so each run starts like the first run after flashing.
-            mode = cmd.get("mode", "hard")
-            uploaded, self._uploaded = self._uploaded, []
-
-            # A board with a program menu only has to show new programs, so
-            # it stays connected. Anything else still needs the restart.
-            if EvoPrograms.menu_active and uploaded and all(map(_is_program_file, uploaded)):
-                self._notify_json({"op": "RESETTING", "mode": mode, "restart": False})
-                EvoPrograms.downloaded()
-                return
-
-            self._notify_json(
-                {
-                    "op": "RESETTING",
-                    "mode": mode,
-                }
-            )
-            utime.sleep_ms(80)
-
-            if mode == "hard":
-                machine.reset()
-            else:
-                machine.soft_reset()
-
+            self._handle_reset(cmd)
             return
 
         if op == "SENSOR_LIST":
