@@ -65,6 +65,17 @@ Ctrl-C still stops the menu, for the REPL and tools such as mpremote. The menu
 comes back when they close the port, or restart the board from the friendly
 REPL (Ctrl-B, Ctrl-D), or when reset is pressed.
 
+## NeoPixels
+
+Four pixels on GPIO3: 1 bottom left, 2 top left, 3 top right, 4 bottom right.
+
+```python
+from evo import *
+setRGB(1, 255, 0, 0)    # pixel 1 red, the others unchanged
+setRGB(0, 0, 40)        # all dim blue
+EvoHub().light.on(Color.GREEN, 3)
+```
+
 ## Live readings
 
 While the program menu is idle, a computer can watch the sensors, over USB or

@@ -46,6 +46,9 @@ KEEP_CONNECTED = True
 
 NEOPIXEL_PIN = const(3)
 NEOPIXEL_COUNT = const(4)
+# WS2812B-V6: a 0 bit must be high for 220 to 380 ns, shorter than the default.
+# (high and low of a 0, high and low of a 1, in ns)
+NEOPIXEL_TIMING = (300, 900, 750, 450)
 SDA0_PIN = const(1)
 SCL0_PIN = const(2)
 SDA1_PIN = const(12)
