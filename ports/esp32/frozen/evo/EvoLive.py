@@ -12,6 +12,7 @@ import ujson
 import utime
 from machine import PWM, Pin
 
+import EvoButtons
 import EvoPrograms
 import pins
 
@@ -417,7 +418,7 @@ def _hub():
         ("BUTTON_C_PIN", "CENTER"),
         ("BUTTON_R_PIN", "RIGHT"),
     ):
-        if not Pin(getattr(pins, name), Pin.IN, Pin.PULL_UP).value():
+        if not EvoButtons.button(getattr(pins, name)).value():
             buttons.append(button)
     hub["buttons"] = buttons
     now = utime.ticks_ms()
