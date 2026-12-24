@@ -84,7 +84,7 @@ class EvoServo:
 
         elif self._type == GEEK_SERVO_360_GREY:
             self._min_p = 500
-            self._max_p = 2700
+            self._max_p = 2516  # measured: the servo is at 360 by here
             self._min_r = 0
             self._max_r = 360
 
