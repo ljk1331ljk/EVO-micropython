@@ -1,5 +1,7 @@
 """The controller board: light, speaker, buttons, battery and screen."""
 
+from time import sleep_us
+
 from machine import Pin, PWM
 
 import _evo
@@ -27,7 +29,11 @@ class _Light:
             if not hasattr(pins, "NEOPIXEL_PIN"):
                 raise NotImplementedError("this board has no NeoPixels")
             self._pin = Pin(pins.NEOPIXEL_PIN, Pin.OUT)
-            self._pixels = NeoPixel(self._pin, getattr(pins, "NEOPIXEL_COUNT", 1))
+            self._pixels = NeoPixel(
+                self._pin,
+                getattr(pins, "NEOPIXEL_COUNT", 1),
+                timing=getattr(pins, "NEOPIXEL_TIMING", 1),
+            )
         return self._pixels
 
     def _write(self, color, number=None):
@@ -41,6 +47,12 @@ class _Light:
         # On the X1E the button shares the pin, and reading it makes it an input.
         self._pin.init(Pin.OUT)
         pixels.write()
+        # Sending leaves the pin floating, where noise can reach the pixels.
+        if getattr(pins, "BUTTON_PIN", None) != pins.NEOPIXEL_PIN:
+            self._pin.init(Pin.OUT, value=0)
+        # The pixels show the colors after the line has been low this long. A
+        # write that follows sooner is taken as more of this one and is lost.
+        sleep_us(300)
 
     def _stop(self):
         self._run += 1
@@ -83,6 +95,33 @@ class _Light:
             self._timer.init(period=max(1, int(ms)), mode=Timer.ONE_SHOT, callback=step)
 
         step()
+
+
+def setRGB(*args):
+    """setRGB(red, green, blue) lights all pixels, setRGB(number, red, green,
+    blue) only that one, numbered from 1. Each color is 0 to 255.
+
+    The same as the Arduino library's evo.setRGB().
+    """
+    if len(args) not in (3, 4):
+        raise TypeError("setRGB takes (red, green, blue) or (number, red, green, blue)")
+    number = args[0] if len(args) == 4 else None
+    rgb = tuple(max(0, min(255, int(value))) for value in args[-3:])
+    _light._stop()
+    _light._write(_RGB(rgb), number)
+
+
+def getRGBCount():
+    """How many pixels the board has."""
+    return getattr(pins, "NEOPIXEL_COUNT", 1) if hasattr(pins, "NEOPIXEL_PIN") else 0
+
+
+class _RGB:
+    def __init__(self, rgb):
+        self._rgb = rgb
+
+    def rgb(self):
+        return self._rgb
 
 
 class _Speaker:

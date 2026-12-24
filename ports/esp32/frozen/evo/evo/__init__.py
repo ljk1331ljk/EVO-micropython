@@ -12,7 +12,7 @@ import _evo
 from _evo import *
 
 from .devices import IMU, ColorSensor, LineSensor, Servo, UltrasonicSensor
-from .hubs import EvoHub
+from .hubs import EvoHub, getRGBCount, setRGB
 from .parameters import Axis, Button, Color, Direction, Port, Stop
 from .tools import StopWatch, wait
 
@@ -56,6 +56,8 @@ __all__ = tuple(name for name in dir(_evo) if not name.startswith("_")) + (
     "EvoMecanum",
     "EvoLineTrace",
     "EvoHub",
+    "setRGB",
+    "getRGBCount",
     "Servo",
     "ColorSensor",
     "UltrasonicSensor",
