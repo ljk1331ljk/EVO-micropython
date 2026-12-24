@@ -91,6 +91,7 @@ def run(path, root):
     # The sensors are the program's now, and live readings wait for the menu.
     if "EvoLive" in sys.modules:
         sys.modules["EvoLive"].pause()
+        mark("live readings paused")
     try:
         if project not in sys.path:
             sys.path.insert(0, project)
