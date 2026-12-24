@@ -64,8 +64,10 @@ class ColorSensor:
 
     def light(self):
         """Brightness of the surface, 0..255."""
-        r, g, b = self.rgb()
-        return (r + g + b) // 3
+        # The clear channel. rgb() is divided by it, so only tells the color.
+        cycles = round(self._sensor.getIntegrationTime() / 2.4)
+        full = min(65535, 1024 * cycles)
+        return min(255, self._sensor.getRawClear() * 255 // full)
 
     def reflection_range(self, black, white):
         """The light() readings that reflection() reports as 0 and 100."""
