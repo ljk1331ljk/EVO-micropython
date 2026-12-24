@@ -139,7 +139,10 @@ def tick():
         return  # a download gets the whole link
 
     for port in list(_servo_wanted):
-        _drive(port, _servo_wanted.pop(port))
+        try:
+            _drive(port, _servo_wanted.pop(port))
+        except Exception as e:  # must not end the readings
+            _manager._notify_json({"op": "ERROR", "code": "SERVO_FAIL", "msg": str(e)})
 
     while _dirty:
         _drop(_dirty.pop())
@@ -266,12 +269,15 @@ def _drive(port, pulse_us):
             del _servos[port]
             pwm.deinit()
             Pin(_servo_gpios()[port], Pin.OUT, value=0)  # no pulses: the servo goes limp
-    elif pwm is not None:
-        pwm.duty_ns(pulse_us * 1000)
+        return
+    duty = pulse_us * 65535 // 20000  # of the 20 ms at 50 Hz
+    if pwm is not None:
+        pwm.duty_u16(duty)
     else:
         Pin(pins.SERVO_ENABLE_PIN, Pin.OUT, value=1)
         # With the pulse from the start, or the servo would twitch.
-        _servos[port] = PWM(Pin(_servo_gpios()[port]), freq=50, duty_ns=pulse_us * 1000)
+        # Not duty_ns: the ESP32 port cannot take it here ("PWM is inactive").
+        _servos[port] = PWM(Pin(_servo_gpios()[port]), freq=50, duty_u16=duty)
 
 
 class _Sensor:

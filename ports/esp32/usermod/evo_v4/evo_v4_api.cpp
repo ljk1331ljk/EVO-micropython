@@ -101,7 +101,8 @@ void evo_v4_free(int id)
 bool evo_v4_counts(int32_t counts[6])
 {
     int32_t all[6];
-    if (!started || !EvoMotionEngine::counts(all))
+    // Before the first program makes a motor, the engine has no board yet.
+    if (!started || !(EvoMotionEngine::counts(all) || board.motorCounts(all)))
         return false;
     memcpy(counts, all, sizeof all);
     return true;
