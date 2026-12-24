@@ -9,7 +9,6 @@ from evo import *
 from pins import *
 from EvoOLED import *
 from EvoBattery import *
-from EvoButtons import button
 import EvoPrograms
 
 
@@ -27,7 +26,7 @@ evo_battery = EvoBattery()
 # Button setup
 # =========================
 
-left_btn = button(BUTTON_L_PIN)
+left_btn = Pin(BUTTON_L_PIN, Pin.IN, Pin.PULL_UP)
 right_btn = Pin(BUTTON_R_PIN, Pin.IN, Pin.PULL_UP)
 select_btn = Pin(BUTTON_C_PIN, Pin.IN, Pin.PULL_UP)
 
