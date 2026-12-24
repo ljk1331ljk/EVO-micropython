@@ -1,6 +1,6 @@
 {
   "name": "EVO MicroPython TEST EVO X1P",
-  "version": "81eae25",
+  "version": "2.0.0-test.32",
   "new_install_prompt_erase": true,
   "builds": [
     {
