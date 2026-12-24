@@ -27,7 +27,8 @@ BATTERY_MS = 1000
 # type -> lowest and highest position, and their pulses in us, as EvoServo has them
 SERVO_TYPES = {
     "standard": (0, 180, 500, 2500),
-    "360": (0, 360, 500, 2700),
+    "360": (0, 360, 500, 2516),  # GeekServo Grey, measured
+    "360orange": (0, 360, 500, 2700),
     "continuous": (-100, 100, 500, 2500),
 }
 
