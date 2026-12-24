@@ -1,7 +1,5 @@
 """The controller board: light, speaker, buttons, battery and screen."""
 
-from time import sleep_us
-
 from machine import Pin, PWM
 
 import _evo
@@ -29,11 +27,7 @@ class _Light:
             if not hasattr(pins, "NEOPIXEL_PIN"):
                 raise NotImplementedError("this board has no NeoPixels")
             self._pin = Pin(pins.NEOPIXEL_PIN, Pin.OUT)
-            self._pixels = NeoPixel(
-                self._pin,
-                getattr(pins, "NEOPIXEL_COUNT", 1),
-                timing=getattr(pins, "NEOPIXEL_TIMING", 1),
-            )
+            self._pixels = NeoPixel(self._pin, getattr(pins, "NEOPIXEL_COUNT", 1))
         return self._pixels
 
     def _write(self, color, number=None):
@@ -47,12 +41,6 @@ class _Light:
         # On the X1E the button shares the pin, and reading it makes it an input.
         self._pin.init(Pin.OUT)
         pixels.write()
-        # Sending leaves the pin floating, where noise can reach the pixels.
-        if getattr(pins, "BUTTON_PIN", None) != pins.NEOPIXEL_PIN:
-            self._pin.init(Pin.OUT, value=0)
-        # The pixels show the colors after the line has been low this long. A
-        # write that follows sooner is taken as more of this one and is lost.
-        sleep_us(300)
 
     def _stop(self):
         self._run += 1
