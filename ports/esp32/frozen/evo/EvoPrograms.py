@@ -22,12 +22,12 @@ marks = []
 def start_timing(poll_gap):
     global pressed_at
     pressed_at = time.ticks_ms()
-    marks[:] = ["poll gap {}".format(poll_gap)]
+    marks[:] = [("wait", poll_gap)]
 
 
 def mark(step):
-    if marks:
-        marks.append("{} {}".format(step, time.ticks_diff(time.ticks_ms(), pressed_at)))
+    if marks and step not in dict(marks):
+        marks.append((step, time.ticks_diff(time.ticks_ms(), pressed_at)))
 
 
 def downloaded(name):
@@ -101,8 +101,7 @@ def run(path, root):
         code = compile(code, path, "exec")
         mark("compiled")
         if marks:
-            print("start ms:", ", ".join(marks))
-            marks.clear()
+            print("start ms:", ", ".join("{} {}".format(*m) for m in marks))
         _running = True
         try:
             if pending is not None:

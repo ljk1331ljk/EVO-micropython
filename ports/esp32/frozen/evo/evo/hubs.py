@@ -1,5 +1,7 @@
 """The controller board: light, speaker, buttons, battery and screen."""
 
+import sys
+
 from machine import Pin, PWM
 
 import _evo
@@ -114,6 +116,8 @@ class _RGB:
 
 class _Speaker:
     def beep(self, frequency=500, duration=100):
+        if "EvoPrograms" in sys.modules:  # timing a slow start
+            sys.modules["EvoPrograms"].mark("beep")
         tone = PWM(Pin(pins.BUZZER_PIN), freq=int(frequency), duty_u16=32768)
         try:
             wait(duration)
