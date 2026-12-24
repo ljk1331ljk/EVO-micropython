@@ -35,6 +35,13 @@ Nothing else in this process publishes anything.
 
 Raise the first number for changes that break existing programs.
 
+## Versions
+
+A board reports its MicroPython version, such as `2.0.0 on 2026-12-24`. A
+release takes it from its tag. A test build is `2.0.0-test.45`: the next
+release, from `.github/evo-version`, and a number that goes up with every build.
+After a release, set `.github/evo-version` to the next one.
+
 ## Robot test checklist
 
 For each board that the change can affect:

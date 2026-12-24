@@ -157,7 +157,8 @@ def describe(path, offset):
     }
 
 
-def build(artifacts, output, commit, built):
+def build(artifacts, output, commit, built, version=None):
+    version = version or commit[:7]
     latest = output / "latest"
     boards = {}
     for source in sorted(artifacts.glob("test-firmware-*")):
@@ -177,7 +178,7 @@ def build(artifacts, output, commit, built):
         # For ESP Web Tools. Flashing the parts keeps saved settings and programs.
         web = {
             "name": "EVO MicroPython TEST " + boards[board]["name"],
-            "version": commit[:7],
+            "version": version,
             "new_install_prompt_erase": True,
             "builds": [
                 {
@@ -193,7 +194,7 @@ def build(artifacts, output, commit, built):
     manifest = {
         "schema_version": 1,
         "channel": "test",
-        "version": commit[:7],
+        "version": version,
         "commit": commit,
         "built": built,
         "boards": boards,
@@ -242,9 +243,13 @@ def build(artifacts, output, commit, built):
   <p><a href="latest/manifest.json">manifest.json</a></p>
 </body>
 </html>
-""".format(version=commit[:7], built=built, sections=sections)
+""".format(
+            version="%s (%s)" % (version, commit[:7]) if version != commit[:7] else version,
+            built=built,
+            sections=sections,
+        )
     )
 
 
 if __name__ == "__main__":
-    build(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3], sys.argv[4])
+    build(Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:6])

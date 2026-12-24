@@ -103,6 +103,11 @@ jobs:
             esac
           }
 
+          # The version the board reports: the tag without its "v".
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            export EVO_VERSION="${GITHUB_REF_NAME#v}"
+          fi
+
           make ${MAKEOPTS} -C mpy-cross
           export MICROPY_MPYCROSS="${repo_root}/mpy-cross/build/mpy-cross"
 

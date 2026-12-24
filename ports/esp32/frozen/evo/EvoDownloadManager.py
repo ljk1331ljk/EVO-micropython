@@ -1,3 +1,6 @@
+import sys
+
+import _evo
 import bluetooth
 import micropython
 import ujson
@@ -23,6 +26,9 @@ from micropython import const
 # The ATT MTU offered to the central. 247 fills one BLE data-length-extension
 # packet. The link uses the smaller of this and what the central offers.
 PREFERRED_MTU = 247
+
+# Bytes of a data frame over USB, header included.
+USB_PAYLOAD = 520
 
 # Bytes per write or notification until an MTU exchange raises it (MTU 23 - 3).
 DEFAULT_ATT_PAYLOAD = 20
@@ -638,6 +644,16 @@ def _firmware_version():
         return None
 
 
+def _motor_controller_version():
+    """The EvoX1EV2's RP2354B firmware, None on boards without one."""
+    try:
+        from evo import firmware
+
+        return firmware.version()
+    except Exception:
+        return None
+
+
 def _menu_board():
     try:
         import pins
@@ -881,57 +897,10 @@ class EvoDownloadManager:
         self._sensor_streaming_enabled = bool(cfg.get("sensor_streaming", True))
         self._sensor_tick_ms = max(20, int(cfg.get("sensor_tick_ms", 50)))
 
-        self._ble = bluetooth.BLE()
-
-        try:
-            self._ble.active(True)
-        except Exception:
-            pass
-
-        # If unsupported, the MTU stays at the default and transfers use
-        # DEFAULT_ATT_PAYLOAD bytes at a time.
-        try:
-            self._ble.config(mtu=PREFERRED_MTU)
-        except Exception:
-            pass
-
-        self._att_payload = DEFAULT_ATT_PAYLOAD
-
-        self._ble.irq(self._irq)
-
-        self._control = (
-            CONTROL_UUID,
-            bluetooth.FLAG_WRITE | bluetooth.FLAG_WRITE_NO_RESPONSE,
-        )
-
-        self._data = (
-            DATA_UUID,
-            bluetooth.FLAG_WRITE | bluetooth.FLAG_WRITE_NO_RESPONSE,
-        )
-
-        self._notify = (
-            NOTIFY_UUID,
-            bluetooth.FLAG_NOTIFY,
-        )
-
-        ((self._h_control, self._h_data, self._h_notify),) = self._ble.gatts_register_services(
-            (
-                (
-                    SERVICE_UUID,
-                    (
-                        self._control,
-                        self._data,
-                        self._notify,
-                    ),
-                ),
-            )
-        )
-
-        # A characteristic holds only 20 bytes unless its buffer is enlarged,
-        # and longer writes are cut off.
-        self._ble.gatts_set_buffer(self._h_data, PREFERRED_MTU - 3)
-
+        self._ble = None  # set by _ble_setup(), when Bluetooth is wanted
+        self._link = "ble"  # where the last command came from: replies go there
         self._conn_handle = None
+        self._att_payload = DEFAULT_ATT_PAYLOAD
 
         self._adv_interval_us = int(cfg.get("adv_interval_us", 200000))
         self._adv_payload = _adv_payload_name_only(name=self._name, max_name_len=12)
@@ -974,6 +943,7 @@ class EvoDownloadManager:
             "SENSOR_READ",
             "SENSOR_STREAM_START",
             "SENSOR_STREAM_STOP",
+            "STOP_PROGRAM",
         ]
 
         self._put_active = False
@@ -994,11 +964,95 @@ class EvoDownloadManager:
         _log(self._debug, "initialised", self._name, "PREFERRED_MTU", PREFERRED_MTU)
 
     # -------------------------------------------------------------------------
+    # USB
+    # -------------------------------------------------------------------------
+
+    def usb_start(self):
+        """Takes downloads over USB, without stopping what is running."""
+        link = getattr(_evo, "usb_link", None)
+        if link is not None:
+            link(self._usb_cb)
+
+    def _usb_cb(self, _):
+        frames = _evo.usb_read()
+        start = 0
+        while start + 3 <= len(frames):
+            channel = frames[start]
+            end = start + 3 + (frames[start + 1] | frames[start + 2] << 8)
+            data = frames[start + 3 : end]
+            start = end
+            if channel == 0x43:  # "C", as written to the control characteristic
+                if self._link != "usb":
+                    self._link = "usb"
+                    self._ctrl_buf = bytearray()
+                    self._uploaded = []
+                    self._run_next = None
+                self._control_frag_q.append(data)
+            elif channel == 0x44:  # "D", the data characteristic
+                self._data_q.append(data)
+            # One at a time, so commands and data stay in the order sent.
+            self._process_control_stream(limit_frags=1)
+            self._process_data_frames(limit=1)
+
+    def _ble_setup(self):
+        if self._ble is not None:
+            return
+        self._ble = bluetooth.BLE()
+
+        try:
+            self._ble.active(True)
+        except Exception:
+            pass
+
+        # If unsupported, the MTU stays at the default and transfers use
+        # DEFAULT_ATT_PAYLOAD bytes at a time.
+        try:
+            self._ble.config(mtu=PREFERRED_MTU)
+        except Exception:
+            pass
+
+        self._ble.irq(self._irq)
+
+        self._control = (
+            CONTROL_UUID,
+            bluetooth.FLAG_WRITE | bluetooth.FLAG_WRITE_NO_RESPONSE,
+        )
+
+        self._data = (
+            DATA_UUID,
+            bluetooth.FLAG_WRITE | bluetooth.FLAG_WRITE_NO_RESPONSE,
+        )
+
+        self._notify = (
+            NOTIFY_UUID,
+            bluetooth.FLAG_NOTIFY,
+        )
+
+        ((self._h_control, self._h_data, self._h_notify),) = self._ble.gatts_register_services(
+            (
+                (
+                    SERVICE_UUID,
+                    (
+                        self._control,
+                        self._data,
+                        self._notify,
+                    ),
+                ),
+            )
+        )
+
+        # A characteristic holds only 20 bytes unless its buffer is enlarged,
+        # and longer writes are cut off.
+        self._ble.gatts_set_buffer(self._h_data, PREFERRED_MTU - 3)
+
+    # -------------------------------------------------------------------------
     # BLE advertise
     # -------------------------------------------------------------------------
 
     def reclaim(self):
         """Takes Bluetooth back after a program used it, such as for a gamepad."""
+        if self._ble is None:
+            return
         self._ble.irq(self._irq)
         if self._conn_handle is None:
             self.start_advertising()
@@ -1008,6 +1062,8 @@ class EvoDownloadManager:
             interval_us = self._adv_interval_us
         else:
             self._adv_interval_us = int(interval_us)
+
+        self._ble_setup()
 
         try:
             self._ble.gap_advertise(None)
@@ -1032,7 +1088,7 @@ class EvoDownloadManager:
         self._name = str(name)[:24]
         self._adv_payload = _adv_payload_name_only(name=self._name, max_name_len=12)
 
-        if self._conn_handle is None:
+        if self._conn_handle is None and self._ble is not None:
             try:
                 self.start_advertising(self._adv_interval_us)
             except Exception:
@@ -1047,6 +1103,7 @@ class EvoDownloadManager:
             conn_handle, addr_type, addr = data
             self._conn_handle = conn_handle
             self.stop_advertising()
+            self._link = "ble"
             self._uploaded = []
             self._run_next = None
             self._queue_overflow_reported = False
@@ -1069,11 +1126,12 @@ class EvoDownloadManager:
                 self._conn_handle = None
                 self._att_payload = DEFAULT_ATT_PAYLOAD
 
-            self._abort_put("DISCONNECTED", notify=False, remove_tmp=False)
-            self._sensor_stream_stop({})
-            self._ctrl_buf = bytearray()
-            self._control_frag_q = []
-            self._data_q = []
+            if self._link == "ble":
+                self._abort_put("DISCONNECTED", notify=False, remove_tmp=False)
+                self._sensor_stream_stop({})
+                self._ctrl_buf = bytearray()
+                self._control_frag_q = []
+                self._data_q = []
 
             try:
                 if config_get().get("bluetooth_enabled", True):
@@ -1083,6 +1141,9 @@ class EvoDownloadManager:
 
         elif event == _IRQ_GATTS_WRITE:
             conn_handle, value_handle = data
+            if self._link != "ble":
+                self._link = "ble"
+                self._ctrl_buf = bytearray()
 
             if value_handle == self._h_control:
                 raw = self._ble.gatts_read(self._h_control)
@@ -1140,13 +1201,18 @@ class EvoDownloadManager:
     # -------------------------------------------------------------------------
 
     def _notify_json(self, obj):
-        if self._conn_handle is None:
+        if self._link == "ble" and self._conn_handle is None:
             return
 
         try:
             payload = ujson.dumps(obj).encode() + b"\n"
         except Exception:
             payload = b'{"op":"ERROR","code":"NOTIFY_SERIALIZE"}\n'
+
+        if self._link == "usb":
+            # One write, so what a program prints cannot land in the middle.
+            sys.stdout.write("\x1eEV" + payload.decode())
+            return
 
         sent = 0
         size = self._att_payload
@@ -1197,7 +1263,7 @@ class EvoDownloadManager:
         except Exception:
             txt = "<console_write stringify failed>"
 
-        size = self._att_payload
+        size = self._mtu_payload()
 
         for i in range(0, len(txt), size):
             self._notify_json(
@@ -1214,8 +1280,11 @@ class EvoDownloadManager:
     # Control command parsing
     # -------------------------------------------------------------------------
 
+    def _mtu_payload(self):
+        return USB_PAYLOAD if self._link == "usb" else self._att_payload
+
     def _data_payload_size(self):
-        return self._att_payload - DATA_HEADER_SIZE
+        return self._mtu_payload() - DATA_HEADER_SIZE
 
     def _ctrl_idle_reset_if_needed(self):
         now = utime.ticks_ms()
@@ -1283,6 +1352,11 @@ class EvoDownloadManager:
 
         if not isinstance(cmd, dict):
             self._error("JSON_NOT_OBJECT")
+            return
+
+        if str(cmd.get("op", "")).strip().upper() == "STOP_PROGRAM":
+            EvoPrograms.stop_program()
+            self._notify_json({"op": "PROGRAM_STOPPED"})
             return
 
         self._handle_cmd(cmd)
@@ -1450,6 +1524,7 @@ class EvoDownloadManager:
                     "device": self._name,
                     "service": "EvoDownloadManager",
                     "firmware_version": _firmware_version(),
+                    "motor_controller_version": _motor_controller_version(),
                     "mode": (
                         "multiple_program_filesystem" if multi["supported"] else "root_main_py"
                     ),
@@ -1460,7 +1535,7 @@ class EvoDownloadManager:
                     "capabilities": {
                         "multiple_programs": multi,
                     },
-                    "mtu_size": self._att_payload,
+                    "mtu_size": self._mtu_payload(),
                     "data_payload_size": self._data_payload_size(),
                     "ack_every": self._ack_every,
                 }
@@ -1472,6 +1547,8 @@ class EvoDownloadManager:
             self._notify_json(
                 {
                     "op": "INFO_RESULT",
+                    "firmware_version": _firmware_version(),
+                    "motor_controller_version": _motor_controller_version(),
                     "mode": (
                         "multiple_program_filesystem" if multi["supported"] else "root_main_py"
                     ),
@@ -1482,7 +1559,7 @@ class EvoDownloadManager:
                     "capabilities": {
                         "multiple_programs": multi,
                     },
-                    "mtu_size": self._att_payload,
+                    "mtu_size": self._mtu_payload(),
                     "data_payload_size": self._data_payload_size(),
                     "root_only": not multi["supported"],
                     "list_root_only": False,
@@ -1703,7 +1780,7 @@ class EvoDownloadManager:
                         "tmp_path": tmp_path,
                         "offset": offset,
                         "data_payload_size": self._data_payload_size(),
-                        "mtu_size": self._att_payload,
+                        "mtu_size": self._mtu_payload(),
                         "crc32_chunks": self._put_crc32_chunks,
                         "safe_write": True,
                         "root_only": not _programs_enabled(),
@@ -2126,7 +2203,7 @@ class EvoDownloadManager:
     def _sensor_work_cb(self, _):
         self._sensor_work_scheduled = False
 
-        if not self._sensor_streams or self._conn_handle is None:
+        if not self._sensor_streams or (self._link == "ble" and self._conn_handle is None):
             return
 
         now = utime.ticks_ms()
@@ -2259,6 +2336,19 @@ def start(
 
     _service_instance.start_advertising(interval_us=adv_interval_us)
 
+    return _service_instance
+
+
+def usb_start():
+    """For the program menu: takes downloads over USB, with Bluetooth off or on."""
+    global _service_instance
+    if _service_instance is None:
+        cfg = _cfg_load()
+        _service_instance = EvoDownloadManager(
+            name=cfg.get("name", _DEFAULT_ROOT_CFG["name"]),
+            debug=bool(cfg.get("debug", False)),
+        )
+    _service_instance.usb_start()
     return _service_instance
 
 
