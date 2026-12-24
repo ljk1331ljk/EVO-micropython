@@ -243,7 +243,11 @@ def build(artifacts, output, commit, built, version=None):
   <p><a href="latest/manifest.json">manifest.json</a></p>
 </body>
 </html>
-""".format(version="%s (%s)" % (version, commit[:7]) if version != commit[:7] else version, built=built, sections=sections)
+""".format(
+            version="%s (%s)" % (version, commit[:7]) if version != commit[:7] else version,
+            built=built,
+            sections=sections,
+        )
     )
 
 
