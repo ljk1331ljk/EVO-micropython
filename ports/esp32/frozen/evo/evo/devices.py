@@ -120,9 +120,13 @@ class IMU:
 
     def __init__(self, port):
         from EvoIMU import EvoIMU
+        from I2CDevice import I2CA
 
         self.device = None
-        for address in (0x28, 0x29):
+        # The address that answers first, or waiting for the other one is wasted.
+        I2CA.switch_channel(port)
+        found = I2CA.i2c.scan()
+        for address in sorted((0x28, 0x29), key=lambda a: a not in found):
             try:
                 self.device = EvoIMU(port, address=address)
                 break
