@@ -76,9 +76,15 @@ class EvoIMU:
     # Initialisation
     # -----------------------------
     def _init_sensor(self):
-        time.sleep_ms(700)
-
-        chip_id = self._reg8(_BNO055_CHIP_ID_ADDR)
+        # The sensor has normally been powered for long enough. Only wait for
+        # it to boot if it does not answer yet.
+        try:
+            chip_id = self._reg8(_BNO055_CHIP_ID_ADDR)
+        except OSError:
+            chip_id = None
+        if chip_id != _BNO055_ID:
+            time.sleep_ms(700)
+            chip_id = self._reg8(_BNO055_CHIP_ID_ADDR)
         if chip_id != _BNO055_ID:
             time.sleep_ms(1000)
             chip_id = self._reg8(_BNO055_CHIP_ID_ADDR)
