@@ -51,6 +51,8 @@ jobs:
           MANIFEST: ${{ matrix.frozen_manifest }}
         run: |
           set -euo pipefail
+          # Goes up with every build. The version of releases is their tag.
+          export EVO_VERSION="$(cat .github/evo-version)-test.$GITHUB_RUN_NUMBER"
           make -j2 -C mpy-cross
           # Without this the port builds its own mpy-cross inside the firmware build folder.
           export MICROPY_MPYCROSS="$PWD/mpy-cross/build/mpy-cross"
@@ -86,7 +88,8 @@ jobs:
       - name: Publish the test page
         run: |
           set -euo pipefail
-          python3 tools/evo_test_site.py artifacts "$RUNNER_TEMP/test" "$GITHUB_SHA" "$(date -u '+%Y-%m-%d %H:%M UTC')"
+          python3 tools/evo_test_site.py artifacts "$RUNNER_TEMP/test" "$GITHUB_SHA" "$(date -u '+%Y-%m-%d %H:%M UTC')" \
+            "$(cat .github/evo-version)-test.$GITHUB_RUN_NUMBER"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch --depth=1 origin gh-pages

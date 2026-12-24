@@ -98,6 +98,11 @@ void evo_soft_reset_cleanup(void) {
 #define EVO_MICROPY_BUILD_TYPE_PAREN
 #endif
 
+// The builds on GitHub set the version, such as "2.0.0" or "2.0.0-test.45".
+#ifndef EVO_VERSION
+#define EVO_VERSION MICROPY_GIT_TAG
+#endif
+
 #ifndef EVO_DEFAULT_BLE_DOWNLOAD_ENABLED
 #define EVO_DEFAULT_BLE_DOWNLOAD_ENABLED (false)
 #endif
@@ -721,7 +726,7 @@ static mp_obj_t interrupt_program(void) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(interrupt_program_obj, interrupt_program);
 
-static const MP_DEFINE_STR_OBJ(evo_firmware_version_obj, MICROPY_GIT_TAG " on " MICROPY_BUILD_DATE EVO_MICROPY_BUILD_TYPE_PAREN);
+static const MP_DEFINE_STR_OBJ(evo_firmware_version_obj, EVO_VERSION " on " MICROPY_BUILD_DATE EVO_MICROPY_BUILD_TYPE_PAREN);
 
 static mp_obj_t get_firmware_version(void) {
     return MP_OBJ_FROM_PTR(&evo_firmware_version_obj);
