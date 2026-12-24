@@ -5,6 +5,7 @@ import sys
 from machine import Pin, PWM
 
 import _evo
+import EvoButtons
 import pins
 
 from .parameters import Button, Color
@@ -134,7 +135,7 @@ class _Buttons:
             ("BUTTON_PIN", Button.CENTER),
         )
         self._pins = [
-            (Pin(getattr(pins, name), Pin.IN, Pin.PULL_UP), button)
+            (EvoButtons.button(getattr(pins, name)), button)
             for name, button in names
             if hasattr(pins, name)
         ]
