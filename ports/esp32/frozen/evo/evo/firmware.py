@@ -1,6 +1,7 @@
 """Checks and updates the firmware of the EvoX1EV2's RP2354B motor controller.
 
     from evo import firmware
+    firmware.version()
     firmware.check()
     firmware.update(wheels_off_ground=True)
 
@@ -49,12 +50,31 @@ def _text(version):
     return "{}.{}".format(*version) if version else None
 
 
+# The last version read from the controller, kept for version().
+_version = None
+
+
 def _info():
     """(major, minor, confirmed, slot), or None when there is no answer."""
+    global _version
     try:
-        return _evo_v4.rp_info()
+        info = _evo_v4.rp_info()
     except OSError:
         return None
+    if info:
+        _version = _text(info[:2])
+    return info
+
+
+def version():
+    """The installed version, such as "1.3", or None.
+
+    The program menu reads it when the board starts, so this does not talk to
+    the controller again while a program runs.
+    """
+    if _version is None and _evo_v4 is not None:
+        _info()
+    return _version
 
 
 def check():

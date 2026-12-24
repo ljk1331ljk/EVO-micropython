@@ -644,6 +644,16 @@ def _firmware_version():
         return None
 
 
+def _motor_controller_version():
+    """The EvoX1EV2's RP2354B firmware, None on boards without one."""
+    try:
+        from evo import firmware
+
+        return firmware.version()
+    except Exception:
+        return None
+
+
 def _menu_board():
     try:
         import pins
@@ -1514,6 +1524,7 @@ class EvoDownloadManager:
                     "device": self._name,
                     "service": "EvoDownloadManager",
                     "firmware_version": _firmware_version(),
+                    "motor_controller_version": _motor_controller_version(),
                     "mode": (
                         "multiple_program_filesystem" if multi["supported"] else "root_main_py"
                     ),
@@ -1536,6 +1547,8 @@ class EvoDownloadManager:
             self._notify_json(
                 {
                     "op": "INFO_RESULT",
+                    "firmware_version": _firmware_version(),
+                    "motor_controller_version": _motor_controller_version(),
                     "mode": (
                         "multiple_program_filesystem" if multi["supported"] else "root_main_py"
                     ),

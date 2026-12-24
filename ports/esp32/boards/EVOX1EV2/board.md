@@ -55,6 +55,12 @@ Send the next data frames only after the `PUT_ACK`, every `ack_every` frames.
 `{"op": "STOP_PROGRAM"}` stops the running program and leaves the menu up.
 Frames are dropped unless the menu has started.
 
+`HELLO_ACK` and `INFO_RESULT`, over USB or Bluetooth, carry `firmware_version`
+(MicroPython) and `motor_controller_version` (such as `"1.3"`, or null when the
+controller has not answered). The controller's version is read when the menu
+starts and kept in memory, so asking does not disturb a running program. In a
+program, `firmware.version()` gives the same.
+
 Ctrl-C still stops the menu, for the REPL and tools such as mpremote. The menu
 comes back when they close the port, or restart the board from the friendly
 REPL (Ctrl-B, Ctrl-D), or when reset is pressed.
