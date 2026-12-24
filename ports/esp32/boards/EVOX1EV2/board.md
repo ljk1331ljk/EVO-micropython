@@ -113,3 +113,12 @@ Messages from the board:
 I2C sensors are found by themselves. Distance, color and gyro sensors can share
 an address and are told apart by their ID registers. The tri-button and touch
 sensors are not I2C, so they have to be chosen with `SET_PORT`.
+
+While watching, the computer can also set servos:
+`{"op": "SERVO", "port": "SERVO1", "angle": 90, "type": "standard"}`, with
+ports `SERVO1`..`SERVO4` and types `standard` (0..180), `360` (0..360) and
+`continuous` (-100..100 speed). The reply is `SERVO_SET` with the angle used.
+`"angle": null` lets go. A servo does not move until it is set. The board lets
+go of all of them, so that they stop holding, when a program starts, on
+`WATCH_STOP`, and when the computer goes quiet or disconnects. `HELLO_ACK` has
+`"live_servo": true`.

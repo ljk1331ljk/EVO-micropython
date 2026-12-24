@@ -874,7 +874,7 @@ class EvoDownloadManager:
         ]
         if _menu_board():
             # Live readings, which need the menu to drive them.
-            self._supports += ["WATCH", "WATCH_STOP", "SCAN", "SET_PORT"]
+            self._supports += ["WATCH", "WATCH_STOP", "SCAN", "SET_PORT", "SERVO"]
 
         self._put_active = False
         self._put_path = None
@@ -1464,6 +1464,7 @@ class EvoDownloadManager:
                     "data_payload_size": self._data_payload_size(),
                     "ack_every": self._ack_every,
                     "live_readings": _menu_board(),
+                    "live_servo": _menu_board(),
                 }
             )
             return
@@ -1840,7 +1841,7 @@ class EvoDownloadManager:
             self._handle_reset(cmd)
             return
 
-        if op in ("WATCH", "WATCH_STOP", "SCAN", "SET_PORT"):
+        if op in ("WATCH", "WATCH_STOP", "SCAN", "SET_PORT", "SERVO"):
             self._handle_live(op, cmd)
             return
 
@@ -1932,6 +1933,17 @@ class EvoDownloadManager:
             self._notify_json({"op": "WATCH_STOPPED"})
         elif op == "SCAN":
             EvoLive.scan()
+        elif op == "SERVO":
+            port, kind = cmd.get("port"), cmd.get("type", "standard")
+            try:
+                angle = EvoLive.servo(port, cmd.get("angle"), kind)
+            except (TypeError, ValueError) as e:
+                self._error("SERVO_ARGS", str(e))
+                return
+            except OSError as e:
+                self._error("SERVO_BUSY", str(e))
+                return
+            self._notify_json({"op": "SERVO_SET", "port": port, "type": kind, "angle": angle})
         else:
             try:
                 EvoLive.set_port(cmd.get("port"), cmd.get("type"))
@@ -2121,6 +2133,7 @@ def status():
             "WATCH_STOP",
             "SCAN",
             "SET_PORT",
+            "SERVO",
         ],
     }
 

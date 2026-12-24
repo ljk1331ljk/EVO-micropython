@@ -447,3 +447,6 @@ except KeyboardInterrupt:
 finally:
     # Back at the prompt, a download has to restart the board again.
     EvoPrograms.menu_active = False
+    # Let go of any servo the computer was holding.
+    if "EvoLive" in sys.modules:
+        sys.modules["EvoLive"].pause()

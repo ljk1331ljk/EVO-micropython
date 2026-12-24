@@ -1,4 +1,5 @@
-"""Live sensor readings for a computer, while the program menu is idle.
+"""Live sensor readings for a computer, and servo control from it, while the
+program menu is idle.
 
 The menu calls tick() from its idle loop, so while a program runs nothing here
 runs: no I2C, no messages, no time taken from the program. What a command asks
@@ -9,7 +10,7 @@ See boards/EVOX1EV2/board.md for the messages.
 
 import ujson
 import utime
-from machine import Pin
+from machine import PWM, Pin
 
 import EvoPrograms
 import pins
@@ -23,6 +24,12 @@ MIN_INTERVAL_MS = 100
 EXPIRY_MS = 5000  # without another WATCH the computer is taken to be gone
 SCAN_MS = 300  # between looks at one port for a sensor that was plugged in
 BATTERY_MS = 1000
+# type -> lowest and highest position, and their pulses in us, as EvoServo has them
+SERVO_TYPES = {
+    "standard": (0, 180, 500, 2500),
+    "360": (0, 360, 500, 2700),
+    "continuous": (-100, 100, 500, 2500),
+}
 
 _manager = None  # whoever sends the messages, while a computer watches
 _link = None
@@ -36,6 +43,8 @@ _scan_wanted = False
 _chosen = {}  # port -> type picked by the user, or "off"
 _dirty = []  # ports whose choice changed
 _sensors = {}  # port -> _Sensor
+_servo_wanted = {}  # port -> pulse in us, or None to let go
+_servos = {}  # port -> PWM
 _battery = None
 _battery_mv = None
 _battery_next = 0
@@ -76,8 +85,27 @@ def set_port(port, kind):
     _dirty.append(port)
 
 
+def servo(port, angle, kind="standard"):
+    """Moves a servo to ``angle``, or stops driving it if ``angle`` is None.
+    Only while a computer watches, so that a lost connection lets go of it.
+    Returns the position, limited to the range of the servo."""
+    if port not in _servo_gpios() or kind not in SERVO_TYPES:
+        raise ValueError("no such servo")
+    if _manager is None:
+        raise OSError("send WATCH first")
+    if EvoPrograms.running():
+        raise OSError("a program is running")
+    if angle is None:
+        _servo_wanted[port] = None
+        return None
+    low, high, shortest, longest = SERVO_TYPES[kind]
+    angle = max(low, min(high, int(angle)))
+    _servo_wanted[port] = shortest + (angle - low) * (longest - shortest) // (high - low)
+    return angle
+
+
 def pause():
-    """Called before a program starts: hands the sensors over to it."""
+    """Called before a program starts: hands sensors and servos over to it."""
     global _paused
     if _paused:
         return
@@ -109,6 +137,9 @@ def tick():
         return
     if _manager._put_active:
         return  # a download gets the whole link
+
+    for port in list(_servo_wanted):
+        _drive(port, _servo_wanted.pop(port))
 
     while _dirty:
         _drop(_dirty.pop())
@@ -213,6 +244,34 @@ def _drop(port):
 def _release():
     for port in list(_sensors):
         _drop(port)
+    _servo_wanted.clear()
+    for port in list(_servos):
+        _drive(port, None)
+
+
+# ----------------------------------------------------------------------------
+# Servos
+# ----------------------------------------------------------------------------
+
+
+def _servo_gpios():
+    numbers = getattr(pins, "SERVO_GPIOS", {})
+    return {"SERVO{}".format(n - 100): gpio for n, gpio in numbers.items()}
+
+
+def _drive(port, pulse_us):
+    pwm = _servos.get(port)
+    if pulse_us is None:
+        if pwm is not None:
+            del _servos[port]
+            pwm.deinit()
+            Pin(_servo_gpios()[port], Pin.OUT, value=0)  # no pulses: the servo goes limp
+    elif pwm is not None:
+        pwm.duty_ns(pulse_us * 1000)
+    else:
+        Pin(pins.SERVO_ENABLE_PIN, Pin.OUT, value=1)
+        # With the pulse from the start, or the servo would twitch.
+        _servos[port] = PWM(Pin(_servo_gpios()[port]), freq=50, duty_ns=pulse_us * 1000)
 
 
 class _Sensor:
