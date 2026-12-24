@@ -95,6 +95,15 @@ def wait_button_release(btn):
             time.sleep(0.05)
 
 
+def let_go(btn):
+    """Lets the press that starts a program end before the program can read it.
+    Only for a second: a stuck button must not stop the menu."""
+    start = time.ticks_ms()
+    while btn.value() == 0 and time.ticks_diff(time.ticks_ms(), start) < 1000:
+        time.sleep_ms(10)
+    time.sleep_ms(20)  # the contacts bounce
+
+
 def is_dir(path):
     try:
         return os.stat(path)[0] & 0x4000
@@ -257,9 +266,9 @@ def run_project(project_name):
     main_file = join_path(project_path, "main.py")
 
     display_running(project_name)
-    time.sleep(0.5)
 
     if STAYS_CONNECTED:
+        EvoPrograms.mark("screen")
         seen = EvoPrograms.downloads
         try:
             return EvoPrograms.run(main_file, PROJECT_ROOT)
@@ -355,8 +364,12 @@ def main():
         if name:
             EvoPrograms.downloaded(name)
 
+    polled = time.ticks_ms()
     while True:
         try:
+            # How long a press can have waited for this look at the buttons.
+            gap, polled = time.ticks_diff(time.ticks_ms(), polled), time.ticks_ms()
+
             if EvoPrograms.downloads != seen:
                 # Run the new download, and leave it selected afterwards.
                 seen = EvoPrograms.downloads
@@ -394,6 +407,10 @@ def main():
                 item = items[selected]
 
                 if item != BLE_SETTING_ITEM:
+                    if STAYS_CONNECTED:
+                        EvoPrograms.start_timing(gap)
+                        let_go(select_btn)
+                        EvoPrograms.mark("released")
                     if run_project(item):
                         display_end_program(item)
                         wait_for_select(seen)

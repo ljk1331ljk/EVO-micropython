@@ -3,6 +3,7 @@ program can be run without restarting the board."""
 
 import os
 import sys
+import time
 
 _RUN_NEXT = "/.evo_run_next"
 
@@ -11,6 +12,22 @@ menu_active = False  # a menu that stays running is up
 downloads = 0  # goes up with every finished download; the menu watches it
 _running = False  # a program started by the menu is running
 _interrupted = False
+
+
+# How long the last start from the menu took, to track down a slow start.
+pressed_at = 0
+marks = []
+
+
+def start_timing(poll_gap):
+    global pressed_at
+    pressed_at = time.ticks_ms()
+    marks[:] = ["poll gap {}".format(poll_gap)]
+
+
+def mark(step):
+    if marks:
+        marks.append("{} {}".format(step, time.ticks_diff(time.ticks_ms(), pressed_at)))
 
 
 def downloaded(name):
@@ -72,6 +89,12 @@ def run(path, root):
             sys.path.insert(0, project)
         with open(path) as f:
             code = f.read()
+        mark("read")
+        code = compile(code, path, "exec")
+        mark("compiled")
+        if marks:
+            print("start ms:", ", ".join(marks))
+            marks.clear()
         _running = True
         try:
             if pending is not None:
