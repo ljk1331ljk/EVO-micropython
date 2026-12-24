@@ -1,3 +1,9 @@
+from machine import Pin
+from pins import BUZZER_PIN
+
+# Hold the buzzer off. Left floating, its transistor can pick up servo noise.
+Pin(BUZZER_PIN, Pin.OUT, value=0)
+
 from evo import *
 
 evo_init(start_download=False)
