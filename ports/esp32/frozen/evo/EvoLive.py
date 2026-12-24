@@ -280,11 +280,17 @@ class _Sensor:
                 self.value = {"mm": mm if 0 < mm < 8190 else None}
         elif kind == "color":
             r, g, b = self.device.getRGB()
-            self.value = {"rgb": [r, g, b]}
+            # rgb is relative to the brightness; raw is the counts, clear last.
+            self.value = {"rgb": [r, g, b], "raw": list(self.device._raw)}
         elif kind == "gyro":
-            data = _bus().readfrom_mem(self.channel, self.address, 0x1A, 6)
-            heading, roll, pitch = (_signed(data, i) / 16 for i in (0, 2, 4))
-            self.value = {"heading": heading, "pitch": pitch, "roll": roll}
+            heading, roll, pitch = (v / 16 for v in self._vector(0x1A))
+            self.value = {
+                "heading": heading,
+                "pitch": pitch,
+                "roll": roll,
+                "rate": [round(v / 16, 1) for v in self._vector(0x14)],  # deg/s
+                "accel": [v * 10 for v in self._vector(0x08)],  # mm/s^2, with gravity
+            }
         elif kind == "line":
             self.value = {"values": list(self.device.readAll())}
         elif kind == "huskylens":
@@ -305,6 +311,10 @@ class _Sensor:
         elif kind == "touch":
             self.value = {"pressed": bool(self.device.value())}
         return self.value
+
+    def _vector(self, register):
+        data = _bus().readfrom_mem(self.channel, self.address, register, 6)
+        return [_signed(data, i) for i in (0, 2, 4)]
 
     def close(self):
         if self.kind == "distance" and self.device is not None:

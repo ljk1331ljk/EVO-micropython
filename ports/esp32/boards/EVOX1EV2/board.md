@@ -101,7 +101,9 @@ Messages from the board:
   - `hub`: `counts` (raw encoder counts of M1..M6), `buttons` (`"LEFT"`,
     `"CENTER"`, `"RIGHT"`), `battery_mv`.
   - `ports`: port to `{"type": ...}` and its values: `mm` (null if out of
-    range), `rgb`, `heading`/`pitch`/`roll` in degrees, `values` (line, 8),
+    range), `rgb` (the colour, whatever the brightness) and `raw`
+    (`[red, green, blue, clear]` counts, 0..1024; clear is the brightness), `heading`/`pitch`/`roll` in degrees, `rate` in deg/s
+    and `accel` in mm/s^2 (both `[x, y, z]`), `values` (line, 8),
     `results` (HuskyLens, `[ID, x, y]`), `button` (0 none, 1..3), `pressed`.
 - `{"op": "SCAN_RESULT", "ports": {"I2C1": "distance"}}`: what was found.
 - `{"op": "SENSOR_GONE", "port": "I2C1"}`: a sensor stopped answering.
