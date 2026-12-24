@@ -170,6 +170,11 @@ static void pwm_deinit(int mode, int channel, int level) {
         if (pin >= 0) {
             // Disable LEDC output, and set idle level
             check_esp_err(ledc_stop(mode, channel, level));
+            // Take the pin off the channel, or it would also output whatever
+            // uses the channel next (a servo heard on the buzzer).
+            gpio_set_level(pin, 0);
+            esp_rom_gpio_connect_out_signal(pin, SIG_GPIO_OUT_IDX, false, false);
+            gpio_set_direction(pin, GPIO_MODE_OUTPUT);
             if (chans[mode][channel].lightsleep) {
                 // Enable SLP_SEL to change GPIO status automantically in lightsleep.
                 check_esp_err(gpio_sleep_sel_en(pin));
