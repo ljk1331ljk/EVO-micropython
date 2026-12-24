@@ -64,3 +64,39 @@ program, `firmware.version()` gives the same.
 Ctrl-C still stops the menu, for the REPL and tools such as mpremote. The menu
 comes back when they close the port, or restart the board from the friendly
 REPL (Ctrl-B, Ctrl-D), or when reset is pressed.
+
+## Live readings
+
+While the program menu is idle, a computer can watch the sensors, over USB or
+Bluetooth with the same messages. `HELLO_ACK` has `"live_readings": true`.
+While a program runs the board reads no sensor and sends nothing.
+
+Commands:
+
+- `{"op": "WATCH", "interval_ms": 100}`: start. Send it again every 2 s; the
+  readings stop 5 s after the last one. 100 is the shortest interval. The reply
+  is `{"op": "WATCHING", "interval_ms": 100, "running": false}`.
+- `{"op": "WATCH_STOP"}`: stop.
+- `{"op": "SCAN"}`: look at every port again.
+- `{"op": "SET_PORT", "port": "GPIO1", "type": "tributton"}`: choose what is on
+  a port. `I2C1`..`I2C7` take `distance`, `color`, `gyro`, `line` or
+  `huskylens`; `GPIO1`..`GPIO4` take `tributton` or `touch`. All take `off`,
+  and `auto` to undo a choice. Choices last until the board restarts.
+
+Messages from the board:
+
+- `{"op": "LIVE", "t": ms, "hub": {...}, "ports": {...}}`. A long reading comes
+  as several messages with the same `t`; only the first has `hub`.
+  - `hub`: `counts` (raw encoder counts of M1..M6), `buttons` (`"LEFT"`,
+    `"CENTER"`, `"RIGHT"`), `battery_mv`.
+  - `ports`: port to `{"type": ...}` and its values: `mm` (null if out of
+    range), `rgb`, `heading`/`pitch`/`roll` in degrees, `values` (line, 8),
+    `results` (HuskyLens, `[ID, x, y]`), `button` (0 none, 1..3), `pressed`.
+- `{"op": "SCAN_RESULT", "ports": {"I2C1": "distance"}}`: what was found.
+- `{"op": "SENSOR_GONE", "port": "I2C1"}`: a sensor stopped answering.
+- `{"op": "LIVE_PAUSED"}` as a program starts and `{"op": "LIVE_RESUMED"}` when
+  it has ended. A computer need not send `WATCH` in between.
+
+I2C sensors are found by themselves. Distance, color and gyro sensors can share
+an address and are told apart by their ID registers. The tri-button and touch
+sensors are not I2C, so they have to be chosen with `SET_PORT`.

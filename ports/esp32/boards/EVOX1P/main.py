@@ -270,8 +270,6 @@ def run_project(project_name):
             return False
 
     try:
-        import sys
-
         if project_path not in sys.path:
             sys.path.insert(0, project_path)
 
@@ -324,10 +322,21 @@ def note_held_buttons():
             button_pressed(btn)
 
 
+def live_tick():
+    """Sends live readings to a computer that asked for them."""
+    if STAYS_CONNECTED and "EvoLive" in sys.modules:
+        try:
+            sys.modules["EvoLive"].tick()
+        except Exception as e:
+            sys.print_exception(e)
+            sys.modules["EvoLive"].stop()
+
+
 def wait_for_select(seen):
     """Waits for the centre button, or for a download newer than ``seen``."""
     note_held_buttons()
     while not button_pressed(select_btn) and EvoPrograms.downloads == seen:
+        live_tick()
         time.sleep(0.05)
     wait_button_release(select_btn)
 
@@ -405,6 +414,7 @@ def main():
                     selected = len(items) - 1
                 display_menu(items, selected)
 
+            live_tick()
             time.sleep(0.05)
         except KeyboardInterrupt:
             # A download can arrive just as a program ends.

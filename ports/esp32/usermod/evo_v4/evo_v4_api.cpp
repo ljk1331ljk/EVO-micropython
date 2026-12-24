@@ -2,6 +2,7 @@
 #if MICROPY_HW_EVO_RP2354
 
 #include <new>
+#include <string.h>
 
 #include "evo_v4_api.h"
 #include "evo_v4_motion.h"
@@ -95,6 +96,15 @@ void evo_v4_free(int id)
             delete g;
             g = nullptr;
         }
+}
+
+bool evo_v4_counts(int32_t counts[6])
+{
+    int32_t all[6];
+    if (!started || !EvoMotionEngine::counts(all))
+        return false;
+    memcpy(counts, all, sizeof all);
+    return true;
 }
 
 void evo_v4_reset(void)

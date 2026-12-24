@@ -663,6 +663,11 @@ def _menu_board():
         return False
 
 
+def _stop_live():
+    if "EvoLive" in sys.modules:
+        sys.modules["EvoLive"].stop()
+
+
 def _program_capabilities():
     supported = _programs_enabled()
 
@@ -809,79 +814,6 @@ _IRQ_MTU_EXCHANGED = const(21)
 
 
 # ============================================================================
-# Sensor helpers
-# ============================================================================
-
-_SENSOR_MODULES = {
-    "tof": ("EvoTOF", "EvoTOF"),
-    "color": ("EvoColorSensor", "EvoColorSensor"),
-    "lineleader": ("EvoLineLeader", "EvoLineLeader"),
-    "imu": ("EvoIMU", "EvoIMU"),
-    "huskylens": ("EvoHuskyLens", "EvoHuskyLens"),
-    "tributton": ("EvoTriButton", "EvoTriButton"),
-}
-
-_SENSOR_ALIASES = {
-    "distance": "tof",
-    "vl53l0x": "tof",
-    "colorsensor": "color",
-    "line": "lineleader",
-    "line_leader": "lineleader",
-    "bno055": "imu",
-    "button": "tributton",
-    "buttons": "tributton",
-}
-
-
-def _normalise_sensor_name(sensor):
-    if sensor is None:
-        return None
-
-    s = str(sensor).strip().lower()
-    return _SENSOR_ALIASES.get(s, s)
-
-
-def _import_attr(module_name, attr_name):
-    mod = __import__(module_name)
-    return getattr(mod, attr_name)
-
-
-def _construct_sensor(sensor, port=None, options=None):
-    sensor = _normalise_sensor_name(sensor)
-
-    if sensor not in _SENSOR_MODULES:
-        raise ValueError("unsupported sensor: " + str(sensor))
-
-    module_name, class_name = _SENSOR_MODULES[sensor]
-    cls = _import_attr(module_name, class_name)
-
-    options = options or {}
-
-    if port is not None and options:
-        return cls(port, **options)
-
-    if port is not None:
-        return cls(port)
-
-    if options:
-        return cls(**options)
-
-    return cls()
-
-
-def _read_sensor(sensor, obj):
-    if not hasattr(obj, "read"):
-        raise AttributeError(str(sensor) + " sensor does not have read()")
-
-    data = obj.read()
-
-    if not isinstance(data, dict):
-        raise TypeError(str(sensor) + ".read() must return dict")
-
-    return data
-
-
-# ============================================================================
 # EvoDownloadManager
 # ============================================================================
 
@@ -895,7 +827,6 @@ class EvoDownloadManager:
 
         self._ack_every = max(1, int(cfg.get("ack_every", 1)))
         self._sensor_streaming_enabled = bool(cfg.get("sensor_streaming", True))
-        self._sensor_tick_ms = max(20, int(cfg.get("sensor_tick_ms", 50)))
 
         self._ble = None  # set by _ble_setup(), when Bluetooth is wanted
         self._link = "ble"  # where the last command came from: replies go there
@@ -939,12 +870,11 @@ class EvoDownloadManager:
             "PATH_PROTECT",
             "QUEUE_LIMIT",
             "CONSOLE_OUTPUT",
-            "SENSOR_LIST",
-            "SENSOR_READ",
-            "SENSOR_STREAM_START",
-            "SENSOR_STREAM_STOP",
             "STOP_PROGRAM",
         ]
+        if _menu_board():
+            # Live readings, which need the menu to drive them.
+            self._supports += ["WATCH", "WATCH_STOP", "SCAN", "SET_PORT"]
 
         self._put_active = False
         self._put_path = None
@@ -956,10 +886,6 @@ class EvoDownloadManager:
         self._put_expected_crc32 = None
         self._put_received = 0
         self._put_last_ack_seq = -1
-
-        self._sensor_streams = {}
-        self._sensor_timer = None
-        self._sensor_work_scheduled = False
 
         _log(self._debug, "initialised", self._name, "PREFERRED_MTU", PREFERRED_MTU)
 
@@ -1128,7 +1054,7 @@ class EvoDownloadManager:
 
             if self._link == "ble":
                 self._abort_put("DISCONNECTED", notify=False, remove_tmp=False)
-                self._sensor_stream_stop({})
+                _stop_live()
                 self._ctrl_buf = bytearray()
                 self._control_frag_q = []
                 self._data_q = []
@@ -1476,7 +1402,6 @@ class EvoDownloadManager:
     # -------------------------------------------------------------------------
 
     def _handle_reset(self, cmd):
-        self._sensor_stream_stop({})
         # A soft reset restarts MicroPython but can leave external I2C
         # peripherals, such as the motor PCA9685, in a stale state after a
         # downloaded program has run. Default to a full board reset after
@@ -1538,6 +1463,7 @@ class EvoDownloadManager:
                     "mtu_size": self._mtu_payload(),
                     "data_payload_size": self._data_payload_size(),
                     "ack_every": self._ack_every,
+                    "live_readings": _menu_board(),
                 }
             )
             return
@@ -1567,7 +1493,6 @@ class EvoDownloadManager:
                     "run_supported": False,
                     "reset_after_upload": True,
                     "boot_upload_allowed": True,
-                    "sensor_read_contract": "read() -> dict",
                     "supports": self._supports,
                 }
             )
@@ -1915,20 +1840,8 @@ class EvoDownloadManager:
             self._handle_reset(cmd)
             return
 
-        if op == "SENSOR_LIST":
-            self._sensor_list()
-            return
-
-        if op == "SENSOR_READ":
-            self._sensor_read_once(cmd)
-            return
-
-        if op == "SENSOR_STREAM_START":
-            self._sensor_stream_start(cmd)
-            return
-
-        if op == "SENSOR_STREAM_STOP":
-            self._sensor_stream_stop(cmd)
+        if op in ("WATCH", "WATCH_STOP", "SCAN", "SET_PORT"):
+            self._handle_live(op, cmd)
             return
 
         if op == "RUN":
@@ -1990,284 +1903,42 @@ class EvoDownloadManager:
             )
 
     # -------------------------------------------------------------------------
-    # Sensor commands
+    # Live readings
     # -------------------------------------------------------------------------
 
-    def _sensor_list(self):
-        sensors = []
-
-        for name, pair in _SENSOR_MODULES.items():
-            module_name, class_name = pair
-            available = False
-            error = None
-
-            try:
-                cls = _import_attr(module_name, class_name)
-                available = hasattr(cls, "__call__")
-            except Exception as e:
-                error = _safe_str_preview(e, 80)
-
-            sensors.append(
-                {
-                    "name": name,
-                    "module": module_name,
-                    "class": class_name,
-                    "available": available,
-                    "read_contract": "read() -> dict",
-                    "error": error,
-                }
-            )
-
-        self._notify_json(
-            {
-                "op": "SENSOR_LIST_RESULT",
-                "sensors": sensors,
-            }
-        )
-
-    def _sensor_read_once(self, cmd):
+    def _handle_live(self, op, cmd):
+        """Only notes what is wanted: EvoLive.tick(), in the menu's idle loop,
+        does the work, so that nothing happens while a program runs."""
+        if not _menu_board() or not EvoPrograms.menu_active:
+            self._error("WATCH_UNSUPPORTED")
+            return
         if not self._sensor_streaming_enabled:
             self._error("SENSOR_DISABLED")
             return
 
-        sensor = _normalise_sensor_name(cmd.get("sensor"))
-        port = cmd.get("port", None)
-        options = cmd.get("options", None)
+        import EvoLive
 
-        stream_id = cmd.get(
-            "stream_id",
-            sensor + (":" + str(port) if port is not None else ""),
-        )
-
-        try:
-            obj = _construct_sensor(sensor, port, options)
-            data = _read_sensor(sensor, obj)
-
-            self._notify_json(
-                {
-                    "op": "SENSOR_DATA",
-                    "mode": "read",
-                    "stream_id": stream_id,
-                    "sensor": sensor,
-                    "port": port,
-                    "time_ms": utime.ticks_ms(),
-                    "data": data,
-                }
-            )
-
-        except Exception as e:
-            self._error(
-                "SENSOR_READ_FAIL",
-                str(e),
-                {
-                    "sensor": sensor,
-                    "port": port,
-                },
-            )
-
-    def _sensor_stream_start(self, cmd):
-        if not self._sensor_streaming_enabled:
-            self._error("SENSOR_DISABLED")
-            return
-
-        sensor = _normalise_sensor_name(cmd.get("sensor"))
-        port = cmd.get("port", None)
-        options = cmd.get("options", None)
-
-        if not sensor:
-            self._error("SENSOR_STREAM_ARGS")
-            return
-
-        try:
-            interval_ms = max(20, int(cmd.get("interval_ms", 100)))
-        except Exception:
-            interval_ms = 100
-
-        stream_id = cmd.get(
-            "stream_id",
-            sensor + (":" + str(port) if port is not None else ""),
-        )
-
-        try:
-            obj = _construct_sensor(sensor, port, options)
-
-            # Validate sensor contract immediately.
-            test_data = _read_sensor(sensor, obj)
-
-            self._sensor_streams[stream_id] = {
-                "sensor": sensor,
-                "port": port,
-                "obj": obj,
-                "interval_ms": interval_ms,
-                "next_ms": utime.ticks_add(utime.ticks_ms(), interval_ms),
-                "seq": 0,
-                "errors": 0,
-            }
-
-            self._ensure_sensor_timer()
-
-            self._notify_json(
-                {
-                    "op": "SENSOR_STREAM_STARTED",
-                    "stream_id": stream_id,
-                    "sensor": sensor,
-                    "port": port,
-                    "interval_ms": interval_ms,
-                    "first_data": test_data,
-                }
-            )
-
-        except Exception as e:
-            self._error(
-                "SENSOR_STREAM_START_FAIL",
-                str(e),
-                {
-                    "sensor": sensor,
-                    "port": port,
-                },
-            )
-
-    def _sensor_stream_stop(self, cmd=None):
-        cmd = cmd or {}
-        stream_id = cmd.get("stream_id", None)
-
-        if stream_id:
-            existed = stream_id in self._sensor_streams
-
+        if op == "WATCH":
             try:
-                del self._sensor_streams[stream_id]
-            except Exception:
-                pass
-
+                interval = EvoLive.watch(self, cmd.get("interval_ms", EvoLive.MIN_INTERVAL_MS))
+            except (TypeError, ValueError):
+                self._error("WATCH_ARGS")
+                return
             self._notify_json(
-                {
-                    "op": "SENSOR_STREAM_STOPPED",
-                    "stream_id": stream_id,
-                    "existed": existed,
-                }
+                {"op": "WATCHING", "interval_ms": interval, "running": EvoPrograms.running()}
             )
-
+        elif op == "WATCH_STOP":
+            EvoLive.stop()
+            self._notify_json({"op": "WATCH_STOPPED"})
+        elif op == "SCAN":
+            EvoLive.scan()
         else:
-            count = len(self._sensor_streams)
-            self._sensor_streams = {}
-
-            self._notify_json(
-                {
-                    "op": "SENSOR_STREAM_STOPPED",
-                    "all": True,
-                    "count": count,
-                }
-            )
-
-        if not self._sensor_streams:
-            self._stop_sensor_timer()
-
-    def _ensure_sensor_timer(self):
-        if self._sensor_timer is not None:
-            return
-
-        try:
-            self._sensor_timer = machine.Timer(-1)
-            self._sensor_timer.init(
-                period=self._sensor_tick_ms,
-                mode=machine.Timer.PERIODIC,
-                callback=self._sensor_timer_cb,
-            )
-
-        except Exception as e:
-            self._sensor_timer = None
-            self._error("SENSOR_TIMER_FAIL", str(e))
-
-    def _stop_sensor_timer(self):
-        if self._sensor_timer is not None:
             try:
-                self._sensor_timer.deinit()
-            except Exception:
-                pass
-
-            self._sensor_timer = None
-
-        self._sensor_work_scheduled = False
-
-    def _sensor_timer_cb(self, timer):
-        if self._sensor_work_scheduled:
-            return
-
-        self._sensor_work_scheduled = True
-
-        try:
-            micropython.schedule(self._sensor_work_cb, 0)
-        except RuntimeError:
-            self._sensor_work_scheduled = False
-
-    def _sensor_work_cb(self, _):
-        self._sensor_work_scheduled = False
-
-        if not self._sensor_streams or (self._link == "ble" and self._conn_handle is None):
-            return
-
-        now = utime.ticks_ms()
-
-        for stream_id in list(self._sensor_streams.keys()):
-            st = self._sensor_streams.get(stream_id)
-
-            if not st:
-                continue
-
-            if utime.ticks_diff(now, st["next_ms"]) < 0:
-                continue
-
-            st["next_ms"] = utime.ticks_add(now, st["interval_ms"])
-
-            try:
-                data = _read_sensor(st["sensor"], st["obj"])
-
-                st["seq"] += 1
-                st["errors"] = 0
-
-                self._notify_json(
-                    {
-                        "op": "SENSOR_DATA",
-                        "mode": "stream",
-                        "stream_id": stream_id,
-                        "sensor": st["sensor"],
-                        "port": st["port"],
-                        "seq": st["seq"],
-                        "time_ms": now,
-                        "data": data,
-                    }
-                )
-
-            except Exception as e:
-                st["errors"] += 1
-
-                self._error(
-                    "SENSOR_STREAM_READ_FAIL",
-                    str(e),
-                    {
-                        "stream_id": stream_id,
-                        "sensor": st["sensor"],
-                        "port": st["port"],
-                        "errors": st["errors"],
-                    },
-                )
-
-                if st["errors"] >= 5:
-                    try:
-                        del self._sensor_streams[stream_id]
-                    except Exception:
-                        pass
-
-                    self._notify_json(
-                        {
-                            "op": "SENSOR_STREAM_STOPPED",
-                            "stream_id": stream_id,
-                            "reason": "READ_FAIL",
-                        }
-                    )
-
-        if not self._sensor_streams:
-            self._stop_sensor_timer()
+                EvoLive.set_port(cmd.get("port"), cmd.get("type"))
+            except (TypeError, ValueError) as e:
+                self._error("SET_PORT_ARGS", str(e))
+                return
+            self._notify_json({"op": "PORT_SET", "port": cmd.get("port"), "type": cmd.get("type")})
 
 
 # ============================================================================
@@ -2312,14 +1983,6 @@ def start(
             )
         )
 
-    if sensor_tick_ms is None:
-        sensor_tick_ms = int(
-            cfg.get(
-                "sensor_tick_ms",
-                _DEFAULT_BLE_DOWNLOAD_CFG["sensor_tick_ms"],
-            )
-        )
-
     if _service_instance is None:
         _service_instance = EvoDownloadManager(
             name=name,
@@ -2331,7 +1994,6 @@ def start(
 
     _service_instance._ack_every = max(1, int(ack_every))
     _service_instance._sensor_streaming_enabled = bool(sensor_streaming)
-    _service_instance._sensor_tick_ms = max(20, int(sensor_tick_ms))
     _service_instance._adv_interval_us = int(adv_interval_us)
 
     _service_instance.start_advertising(interval_us=adv_interval_us)
@@ -2361,10 +2023,7 @@ def stop():
     if _service_instance is None:
         return
 
-    try:
-        _service_instance._sensor_stream_stop({})
-    except Exception:
-        pass
+    _stop_live()
 
     try:
         if _service_instance._conn_handle is not None:
@@ -2440,9 +2099,6 @@ def status():
         "ack_every": cfg.get("ack_every", 1),
         "sensor_streaming": cfg.get("sensor_streaming", True),
         "sensor_tick_ms": cfg.get("sensor_tick_ms", 50),
-        "sensor_stream_count": (
-            len(_service_instance._sensor_streams) if _service_instance is not None else 0
-        ),
         "debug": cfg.get("debug", False),
         "running": _service_instance is not None,
         "connected": (
@@ -2461,10 +2117,10 @@ def status():
             "PUT_END",
             "ABORT",
             "RESET",
-            "SENSOR_LIST",
-            "SENSOR_READ",
-            "SENSOR_STREAM_START",
-            "SENSOR_STREAM_STOP",
+            "WATCH",
+            "WATCH_STOP",
+            "SCAN",
+            "SET_PORT",
         ],
     }
 
