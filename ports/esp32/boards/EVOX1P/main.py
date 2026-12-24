@@ -252,7 +252,15 @@ def display_end_program(project_name):
     show_line(get_header(), 0, True, False)
     show_line(project_name, 2, False, False)
     show_line("Program ended", 3, False, False)
-    show_line("Press select to exit", 4, False, True)
+    show_line("Press select to exit", 4, False, False)
+    # How long the start took, in ms since the button, to track down a slow one.
+    times = dict(EvoPrograms.marks)
+    if times:
+        wait, go = times["wait"], times.get("released", "-")
+        show_line("wait {} go {}".format(wait, go), 5, False, False)
+        run, beep = times.get("compiled", "-"), times.get("beep", "-")
+        show_line("run {} beep {}".format(run, beep), 6, False, False)
+    show_line("", 7, False, True)
 
 
 def display_error(error):
@@ -375,6 +383,7 @@ def main():
                 seen = EvoPrograms.downloads
                 items = get_menu_items()
                 name = EvoPrograms.take_pending()
+                EvoPrograms.marks.clear()  # no button was pressed
                 selected = items.index(name) if name in items else 0
                 display_menu(items, selected)
                 if name in items:
