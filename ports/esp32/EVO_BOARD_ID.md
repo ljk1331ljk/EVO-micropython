@@ -1,4 +1,4 @@
-# Evo board identity
+# Evo board identity and name
 
 Every Evo board shows the same USB ID (the ESP32-S3's own), so software cannot
 tell the boards apart from outside. The identity is therefore saved on the board,
@@ -25,8 +25,8 @@ Readers ignore fields after the third. A missing or unreadable value means
 
 | `source` | Written by | May be replaced by |
 | --- | --- | --- |
-| `build` | firmware for a board that cannot be checked (EvoX1E, EvoX1P) | `build`, `hw`, `user` |
-| `hw` | firmware that confirmed the hardware (EvoX1EV2: the RP2354B answers) | `hw`, `user` |
+| `build` | MicroPython firmware, from the board it was built for | `build`, `hw`, `user` |
+| `hw` | the C++ library, once the hardware is confirmed (EvoX1EV2: the RP2354B answers) | `hw`, `user` |
 | `user` | `board.set()` | `user` only |
 
 A source that a reader does not know counts as `user`.
@@ -48,3 +48,39 @@ again. Writing `bootloader.bin` (0x0), `partition-table.bin` (0x8000) and
 
 `HELLO_ACK` and `INFO_RESULT` carry `board_model`, `board_revision` and
 `board_source`, all `null` when nothing is saved.
+
+## Board name
+
+The name is `"name"` in `/evo_config.json`, and is what Bluetooth advertises. A
+normal update keeps it, because it is in the filesystem.
+
+At start the firmware takes, in this order:
+
+1. a name in the upload slot, which it then erases;
+2. the name already saved, unless it is a fixed default of earlier firmware
+   (`Evo`, `Evo_X1E`, `Evo_X1P`, `Evo_X1EV2`);
+3. a name such as `Evo-Lion-42`, made from the chip's address. The same board
+   gets the same one again after a full erase. A chosen name is lost then.
+
+### Upload slot
+
+A flashing tool that was given a name writes this to flash at **0x1FF000**, in
+the same run as the firmware. With no name, it writes nothing there.
+
+| Offset | Size | Content |
+| --- | --- | --- |
+| 0 | 8 | ASCII `EVONAME1` |
+| 8 | 1 | length N of the name, 1 to 12 |
+| 9 | N | the name: `A-Z a-z 0-9 - _` |
+| 9+N | 4 | CRC-32 (as zlib's) of bytes 0 to 8+N, little endian |
+
+Later bytes are ignored. An empty or wrong slot changes nothing. In Python:
+
+```python
+import zlib
+
+data = b"EVONAME1" + bytes([len(name)]) + name.encode()
+data += zlib.crc32(data).to_bytes(4, "little")
+```
+
+The example `Robot-7` gives these bytes in hex: `45564f4e414d453107526f626f742d377b898fbf`.

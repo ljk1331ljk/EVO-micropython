@@ -11,13 +11,7 @@ evo_init(start_download=False)
 from evo import board as evo_board
 
 
-def check_motor_controller():
-    import _evo_v4
-
-    _evo_v4.firmware_version()  # raises when the RP2354B does not answer
-
-
-evo_board.startup("EvoX1EV2", check_motor_controller)
+evo_board.startup("EvoX1EV2")
 
 try:
     if get_bluetooth_enabled():
