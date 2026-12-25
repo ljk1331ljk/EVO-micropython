@@ -1232,8 +1232,7 @@ class EvoDownloadManager:
             return False
         message = {"op": "CONSOLE", "stream": "stdout", "text": text}
         if lost:
-            message["dropped"] = lost
-            message["text"] = "\n[some output was skipped]\n" + text
+            message["dropped"] = lost  # bytes skipped before this text
         self._notify_ble(ujson.dumps(message).encode() + b"\n")
         return True
 

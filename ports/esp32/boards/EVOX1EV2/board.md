@@ -91,8 +91,8 @@ included, is also sent to it as
 `{"op": "CONSOLE", "stream": "stdout", "text": ...}`. USB output is unchanged.
 This is on all Evo boards. Printing never waits for Bluetooth: the board sends
 one message every 30 ms from a 2 KB buffer, about 6 KB/s. A program that prints
-faster loses the oldest text, and the next message says so in its `text` and has
-`"dropped"` (bytes). `HELLO_ACK` has `"print_output": true`.
+faster loses the oldest text, and the next message has `"dropped"`, the number
+of bytes skipped before its `text`. `HELLO_ACK` has `"print_output": true`.
 
 ## NeoPixels
 
