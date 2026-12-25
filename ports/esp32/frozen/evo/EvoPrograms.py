@@ -130,9 +130,6 @@ def _clean_up(project, root):
 
 
 def _stop_motors():
-    # What the X1E and X1P still have moving in the background.
-    if "evo._motor_classic" in sys.modules:
-        sys.modules["evo._motor_classic"].stop_all()
     if "evo._async" in sys.modules:
         sys.modules["evo._async"].reset()
     try:

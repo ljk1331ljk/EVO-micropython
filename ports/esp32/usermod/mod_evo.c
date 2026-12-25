@@ -30,8 +30,6 @@ void evo_soft_reset_cleanup(void) {
     // The motor controller runs in its own task: stop it with the program.
     evo_v4_reset();
     #endif
-    // Moves started in the background on the X1E and X1P.
-    evo_motorpair_jobs_reset();
     evo_pwm_clear_singleton();
     #if MICROPY_HW_EVO_USB_LINK
     evo_usb_link_reset();
