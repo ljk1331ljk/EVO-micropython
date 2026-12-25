@@ -1364,7 +1364,9 @@ class EvoDownloadManager:
 
         if str(cmd.get("op", "")).strip().upper() == "STOP_PROGRAM":
             if not _menu_board():
-                self._error("STOP_UNSUPPORTED", "this board cannot stop a program; use its reset button")
+                self._error(
+                    "STOP_UNSUPPORTED", "this board cannot stop a program; use its reset button"
+                )
             elif EvoPrograms.stop_program():
                 # PROGRAM_STOPPED follows once the program has ended.
                 self._notify_json({"op": "PROGRAM_STOPPING"})
