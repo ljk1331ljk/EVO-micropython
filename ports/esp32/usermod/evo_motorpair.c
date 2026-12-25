@@ -2,6 +2,7 @@
 #include <stdbool.h>
 #include <string.h>
 
+#include "esp_timer.h"
 #include "py/runtime.h"
 #include "py/mphal.h"
 #include "evo_motorpair.h"
@@ -162,6 +163,8 @@ typedef struct {
     bool imuHasPrevious;
     int imuCorrection;
 } evo_pair_exec_t;
+
+static void pair_job_cancel(evo_motorpair_obj_t *self);
 
 static float pair_get_imu_raw_heading(evo_motorpair_obj_t *self) {
     if (!self->imuHeadingMethodLoaded) {
@@ -535,30 +538,78 @@ static bool pair_step_move_degrees(evo_motorpair_obj_t *self, evo_pair_exec_t *s
     return false;
 }
 
-static void pair_run_move_degrees(evo_motorpair_obj_t *self,
-    int leftSpeed,
-    int rightSpeed,
-    int degrees,
-    int stopBehavior) {
+// A move that is stepped one loop at a time. The blocking functions run it to the
+// end; the start...() methods leave the stepping to the caller through step().
+enum {
+    EVO_PAIR_JOB_NONE = 0,
+    EVO_PAIR_JOB_DEGREES,
+    EVO_PAIR_JOB_TIME,
+    EVO_PAIR_JOB_TURN_ENCODER,
+    EVO_PAIR_JOB_TURN_IMU,
+};
+
+typedef struct {
     evo_pair_exec_t st;
-    st.leftSpeed = leftSpeed;
-    st.rightSpeed = rightSpeed;
-    st.degrees = abs_i(degrees);
-    st.stopBehavior = stopBehavior;
-    st.imuStraight = false;
-    st.imuRelative = false;
+    uint8_t kind;
+    // Turns only.
+    int maxPower;
+    int requestedDirection;
+    int turnDegrees;
+    int correctionTimeMs;
+    float angle;
+    float lastHeading;
+    float turnedAngle;
+    float previousError;
+    float error;
+    float turnIntegral;
+    float pidOutput;
+    uint32_t previousMs;
+    uint32_t correctionStartMs;
+    bool hasPrevious;
+    bool correcting;
+} evo_pair_job_t;
 
-    self->busy = true;
-    pair_init_move_degrees(self, &st);
+static bool pair_step_job(evo_motorpair_obj_t *self, evo_pair_job_t *job);
 
+static void pair_run_job(evo_motorpair_obj_t *self, evo_pair_job_t *job) {
     while (1) {
         MICROPY_EVENT_POLL_HOOK;
-        if (pair_step_move_degrees(self, &st)) {
+        if (pair_step_job(self, job)) {
             break;
         }
         mp_hal_delay_ms(EVO_PAIR_LOOP_MS);
     }
     self->busy = false;
+}
+
+static void pair_begin_degrees(evo_motorpair_obj_t *self, evo_pair_job_t *job,
+    int leftSpeed,
+    int rightSpeed,
+    int degrees,
+    int stopBehavior,
+    bool imuStraight,
+    bool imuRelative) {
+    evo_pair_exec_t *st = &job->st;
+    job->kind = EVO_PAIR_JOB_DEGREES;
+    st->leftSpeed = leftSpeed;
+    st->rightSpeed = rightSpeed;
+    st->degrees = abs_i(degrees);
+    st->stopBehavior = stopBehavior;
+    st->imuStraight = imuStraight;
+    st->imuRelative = imuRelative;
+
+    self->busy = true;
+    pair_init_move_degrees(self, st);
+}
+
+static void pair_run_move_degrees(evo_motorpair_obj_t *self,
+    int leftSpeed,
+    int rightSpeed,
+    int degrees,
+    int stopBehavior) {
+    evo_pair_job_t job;
+    pair_begin_degrees(self, &job, leftSpeed, rightSpeed, degrees, stopBehavior, false, false);
+    pair_run_job(self, &job);
 }
 
 static void pair_init_move_time(evo_motorpair_obj_t *self, evo_pair_exec_t *st) {
@@ -625,32 +676,35 @@ static bool pair_step_move_time(evo_motorpair_obj_t *self, evo_pair_exec_t *st) 
     return false;
 }
 
+static void pair_begin_time(evo_motorpair_obj_t *self, evo_pair_job_t *job,
+    int leftSpeed,
+    int rightSpeed,
+    int timems,
+    int slowdowntime,
+    int stopBehavior) {
+    evo_pair_exec_t *st = &job->st;
+    job->kind = EVO_PAIR_JOB_TIME;
+    st->leftSpeed = leftSpeed;
+    st->rightSpeed = rightSpeed;
+    st->timems = timems;
+    st->slowdowntime = slowdowntime;
+    st->stopBehavior = stopBehavior;
+    st->imuStraight = false;
+    st->imuRelative = false;
+
+    self->busy = true;
+    pair_init_move_time(self, st);
+}
+
 static void pair_run_move_time(evo_motorpair_obj_t *self,
     int leftSpeed,
     int rightSpeed,
     int timems,
     int slowdowntime,
     int stopBehavior) {
-    evo_pair_exec_t st;
-    st.leftSpeed = leftSpeed;
-    st.rightSpeed = rightSpeed;
-    st.timems = timems;
-    st.slowdowntime = slowdowntime;
-    st.stopBehavior = stopBehavior;
-    st.imuStraight = false;
-    st.imuRelative = false;
-
-    self->busy = true;
-    pair_init_move_time(self, &st);
-
-    while (1) {
-        MICROPY_EVENT_POLL_HOOK;
-        if (pair_step_move_time(self, &st)) {
-            break;
-        }
-        mp_hal_delay_ms(EVO_PAIR_LOOP_MS);
-    }
-    self->busy = false;
+    evo_pair_job_t job;
+    pair_begin_time(self, &job, leftSpeed, rightSpeed, timems, slowdowntime, stopBehavior);
+    pair_run_job(self, &job);
 }
 
 static mp_obj_t evo_motorpair_make_new(const mp_obj_type_t *type,
@@ -698,6 +752,8 @@ static mp_obj_t evo_motorpair_make_new(const mp_obj_type_t *type,
     self->stallTimeoutMs = 1000;
     pair_clear_stall(self);
     self->busy = false;
+    self->job = NULL;
+    self->jobError = MP_OBJ_NULL;
 
     return MP_OBJ_FROM_PTR(self);
 }
@@ -820,6 +876,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(mp_getSyncPID_obj, mp_getSyncPID);
 
 static mp_obj_t mp_movePower(size_t n_args, const mp_obj_t *args) {
     evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+    pair_job_cancel(self);
     int left = mp_obj_get_int(args[1]);
     int right = mp_obj_get_int(args[2]);
     pair_check_run_stall(self, left, right);
@@ -832,6 +889,7 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_movePower_obj, 3, 3, mp_movePower)
 
 static mp_obj_t mp_moveSpeed(size_t n_args, const mp_obj_t *args) {
     evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+    pair_job_cancel(self);
     int left = obj_get_rounded_int(args[1]);
     int right = obj_get_rounded_int(args[2]);
     pair_check_run_stall(self, left, right);
@@ -852,6 +910,7 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_move_obj, 3, 3, mp_move);
 // The encoder synchronization keeps both motors following the requested power ratio.
 static mp_obj_t mp_moveDegrees(size_t n_args, const mp_obj_t *args) {
     evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+    pair_job_cancel(self);
     int leftSpeed = obj_get_rounded_int(args[1]);
     int rightSpeed = obj_get_rounded_int(args[2]);
     int degrees = mp_obj_get_int(args[3]);
@@ -867,6 +926,7 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_moveDegrees_obj, 4, 5, mp_moveDegr
 
 static mp_obj_t mp_moveTime(size_t n_args, const mp_obj_t *args) {
     evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+    pair_job_cancel(self);
     int leftSpeed = obj_get_rounded_int(args[1]);
     int rightSpeed = obj_get_rounded_int(args[2]);
     int timems = mp_obj_get_int(args[3]);
@@ -887,6 +947,7 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_moveTime_obj, 4, 6, mp_moveTime);
 
 static mp_obj_t mp_hold(mp_obj_t self_in) {
     evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    pair_job_cancel(self);
     self->busy = false;
     evo_motor_hold_c(self->m1);
     evo_motor_hold_c(self->m2);
@@ -896,6 +957,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(mp_hold_obj, mp_hold);
 
 static mp_obj_t mp_brake(mp_obj_t self_in) {
     evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    pair_job_cancel(self);
     self->busy = false;
     evo_motor_brake_c(self->m1);
     evo_motor_brake_c(self->m2);
@@ -905,6 +967,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(mp_brake_obj, mp_brake);
 
 static mp_obj_t mp_coast(mp_obj_t self_in) {
     evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    pair_job_cancel(self);
     self->busy = false;
     evo_motor_coast_c(self->m1);
     evo_motor_coast_c(self->m2);
@@ -914,6 +977,7 @@ static MP_DEFINE_CONST_FUN_OBJ_1(mp_coast_obj, mp_coast);
 
 static mp_obj_t mp_stop(size_t n_args, const mp_obj_t *args) {
     evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+    pair_job_cancel(self);
     int stopBehavior = (n_args >= 2)
         ? normalize_stop_behavior_obj(args[1])
         : EVO_STOP_BRAKE;
@@ -1051,8 +1115,8 @@ static MP_DEFINE_CONST_FUN_OBJ_1(mp_getIMUTurnPID_obj, mp_getIMUTurnPID);
 
 // straight(power, degrees[, stopBehavior[, relative]])
 // relative=true holds the raw heading at movement start; false holds absolute 0.
-static mp_obj_t mp_straight(size_t n_args, const mp_obj_t *args) {
-    evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+static void pair_begin_straight(evo_motorpair_obj_t *self, evo_pair_job_t *job,
+    size_t n_args, const mp_obj_t *args) {
     int speed = obj_get_rounded_int(args[1]);
     int degrees = mp_obj_get_int(args[2]);
     int stopBehavior = (n_args >= 4)
@@ -1060,71 +1124,167 @@ static mp_obj_t mp_straight(size_t n_args, const mp_obj_t *args) {
         : self->stopBehavior;
     bool relative = (n_args >= 5) ? mp_obj_is_true(args[4]) : true;
 
-    evo_pair_exec_t st;
-    st.leftSpeed = speed;
-    st.rightSpeed = speed;
-    st.degrees = abs_i(degrees);
-    st.stopBehavior = stopBehavior;
-    st.imuStraight = self->_useIMU;
-    st.imuRelative = relative;
+    pair_begin_degrees(self, job, speed, speed, degrees, stopBehavior, self->_useIMU, relative);
+}
 
-    self->busy = true;
-    pair_init_move_degrees(self, &st);
-    while (1) {
-        MICROPY_EVENT_POLL_HOOK;
-        if (pair_step_move_degrees(self, &st)) {
-            break;
-        }
-        mp_hal_delay_ms(EVO_PAIR_LOOP_MS);
-    }
-    self->busy = false;
+static mp_obj_t mp_straight(size_t n_args, const mp_obj_t *args) {
+    evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+    pair_job_cancel(self);
+    evo_pair_job_t job;
+    pair_begin_straight(self, &job, n_args, args);
+    pair_run_job(self, &job);
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_straight_obj, 3, 5, mp_straight);
 
-static void pair_run_turn_degrees_pd(evo_motorpair_obj_t *self,
-    int maxPower,
-    int direction,
-    int degrees,
-    int stopBehavior) {
-    evo_pair_exec_t st;
-    st.leftSpeed = maxPower * direction;
-    st.rightSpeed = -maxPower * direction;
-    st.degrees = degrees;
-    st.stopBehavior = stopBehavior;
-    st.imuStraight = false;
-    st.imuRelative = false;
+static bool pair_step_turn_encoder(evo_motorpair_obj_t *self, evo_pair_job_t *job) {
+    evo_pair_exec_t *st = &job->st;
+    pair_update_encoder_state(self, st);
 
-    self->busy = true;
-    pair_init_move_degrees(self, &st);
-    while (1) {
-        MICROPY_EVENT_POLL_HOOK;
-        pair_update_encoder_state(self, &st);
+    if (pair_is_stalled(self, st) || st->enc >= st->degrees) {
+        pair_apply_stop_now(self, st->stopBehavior);
+        return true;
+    }
 
-        if (pair_is_stalled(self, &st) || st.enc >= st.degrees) {
-            pair_apply_stop_now(self, stopBehavior);
-            break;
+    st->speed = pair_calc_degrees_profile_speed(self, st, st->enc);
+    int sync = st->encError * self->kpSync
+        + (st->encError - st->encPError) * self->kdSync;
+    st->lSpeed = clamp_i((st->speed - sync) * st->leftDir, -job->maxPower, job->maxPower);
+    st->rSpeed = clamp_i((st->speed + sync) * st->rightDir, -job->maxPower, job->maxPower);
+    evo_motor_run_power_c(self->m1, st->lSpeed);
+    evo_motor_run_power_c(self->m2, st->rSpeed);
+
+    st->encPError = st->encError;
+    return false;
+}
+
+static bool pair_step_turn_imu(evo_motorpair_obj_t *self, evo_pair_job_t *job) {
+    evo_pair_exec_t *st = &job->st;
+    uint32_t now = mp_hal_ticks_ms();
+
+    if ((uint32_t)(now - job->previousMs) >= EVO_IMU_SAMPLE_MS) {
+        float heading = pair_get_imu_raw_heading(self);
+        job->turnedAngle += pair_heading_error(heading, job->lastHeading);
+        job->lastHeading = heading;
+        job->error = job->angle - job->turnedAngle;
+
+        uint32_t dt = now - job->previousMs;
+        float derivative = 0.0f;
+        if (job->hasPrevious && dt > 0) {
+            derivative = (job->error - job->previousError) * 1000.0f / (float)dt;
         }
 
-        st.speed = pair_calc_degrees_profile_speed(self, &st, st.enc);
-        int sync = st.encError * self->kpSync
-            + (st.encError - st.encPError) * self->kdSync;
-        st.lSpeed = clamp_i((st.speed - sync) * st.leftDir, -maxPower, maxPower);
-        st.rSpeed = clamp_i((st.speed + sync) * st.rightDir, -maxPower, maxPower);
-        evo_motor_run_power_c(self->m1, st.lSpeed);
-        evo_motor_run_power_c(self->m2, st.rSpeed);
+        if (dt > 0) {
+            float candidateIntegral = job->turnIntegral
+                + job->error * ((float)dt / 1000.0f);
+            float candidateOutput = job->error * self->kpTurnIMU
+                + candidateIntegral * self->kiTurnIMU
+                + derivative * self->kdTurnIMU;
+            if (candidateOutput >= -(float)job->maxPower
+                && candidateOutput <= (float)job->maxPower) {
+                job->turnIntegral = candidateIntegral;
+            }
+        }
 
-        st.encPError = st.encError;
-        mp_hal_delay_ms(EVO_PAIR_LOOP_MS);
+        job->pidOutput = job->error * self->kpTurnIMU
+            + job->turnIntegral * self->kiTurnIMU
+            + derivative * self->kdTurnIMU;
+        job->previousError = job->error;
+        job->previousMs = now;
+        job->hasPrevious = true;
     }
-    self->busy = false;
+
+    bool reachedTarget = fabsf(job->error) <= 1.0f
+        || (job->angle > 0.0f && job->turnedAngle >= job->angle)
+        || (job->angle < 0.0f && job->turnedAngle <= job->angle)
+        || job->angle == 0.0f;
+
+    bool justReached = false;
+    if (!job->correcting && reachedTarget) {
+        job->correcting = true;
+        job->correctionStartMs = now;
+        justReached = true;
+    }
+
+    if (pair_is_stalled(self, st) || job->maxPower == 0
+        || (job->correcting && !justReached
+            && (uint32_t)(now - job->correctionStartMs) >= (uint32_t)job->correctionTimeMs)) {
+        pair_apply_stop_now(self, st->stopBehavior);
+        return true;
+    }
+
+    int turnPower;
+    if (!job->correcting || justReached) {
+        int directedProgress = (int)roundf(job->turnedAngle * (float)job->requestedDirection);
+        if (justReached) {
+            directedProgress = job->turnDegrees;
+        }
+        directedProgress = clamp_i(directedProgress, 0, job->turnDegrees);
+        int profileSpeed = pair_calc_degrees_profile_speed(self, st, directedProgress);
+        int lowerSpeed = MIN(profileSpeed, st->endSpeed);
+        int magnitude = abs_i((int)roundf(job->pidOutput));
+        magnitude = clamp_i(magnitude, lowerSpeed, profileSpeed);
+        turnPower = magnitude * job->requestedDirection;
+    } else if (fabsf(job->error) <= 1.0f) {
+        turnPower = 0;
+    } else {
+        int correctionLimit = MIN(job->maxPower, st->endSpeed);
+        int minPower = MIN(
+            correctionLimit,
+            MAX(self->m1->speed_min_power, self->m2->speed_min_power)
+            );
+        turnPower = clamp_i((int)roundf(job->pidOutput), -correctionLimit, correctionLimit);
+        if (job->error > 0.0f && turnPower < minPower) {
+            turnPower = minPower;
+        } else if (job->error < 0.0f && turnPower > -minPower) {
+            turnPower = -minPower;
+        }
+    }
+
+    pair_update_encoder_state(self, st);
+    int sync = st->encError * self->kpSync
+        + (st->encError - st->encPError) * self->kdSync;
+    int magnitude = abs_i(turnPower);
+    sync = clamp_i(sync, -magnitude, magnitude);
+    int commandDirection = turnPower < 0 ? -1 : 1;
+    int leftPower = clamp_i(
+        (magnitude - sync) * commandDirection,
+        -job->maxPower,
+        job->maxPower
+        );
+    int rightPower = clamp_i(
+        -(magnitude + sync) * commandDirection,
+        -job->maxPower,
+        job->maxPower
+        );
+
+    evo_motor_run_power_c(self->m1, leftPower);
+    evo_motor_run_power_c(self->m2, rightPower);
+
+    st->encPError = st->encError;
+    return false;
+}
+
+static bool pair_step_job(evo_motorpair_obj_t *self, evo_pair_job_t *job) {
+    switch (job->kind) {
+        case EVO_PAIR_JOB_DEGREES:
+            return pair_step_move_degrees(self, &job->st);
+        case EVO_PAIR_JOB_TIME:
+            return pair_step_move_time(self, &job->st);
+        case EVO_PAIR_JOB_TURN_ENCODER:
+            return pair_step_turn_encoder(self, job);
+        case EVO_PAIR_JOB_TURN_IMU:
+            return pair_step_turn_imu(self, job);
+        default:
+            return true;
+    }
 }
 
 // turn(power, angle[, stopBehavior[, correctionTimeMs]])
 // Raw IMU samples are unwrapped incrementally so signed turns through one full
 // rotation work across the sensor's 359 -> 0 boundary.
-static mp_obj_t mp_turn(size_t n_args, const mp_obj_t *args) {
-    evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+static void pair_begin_turn(evo_motorpair_obj_t *self, evo_pair_job_t *job,
+    size_t n_args, const mp_obj_t *args) {
     int maxPower = abs_i(obj_get_rounded_int(args[1]));
     float angle = (float)mp_obj_get_float(args[2]);
     int stopBehavior = (n_args >= 4)
@@ -1139,158 +1299,264 @@ static mp_obj_t mp_turn(size_t n_args, const mp_obj_t *args) {
         mp_raise_ValueError(MP_ERROR_TEXT("correction time must be >= 0"));
     }
 
-    if (!self->_useIMU) {
-        int direction = angle < 0.0f ? -1 : 1;
-        pair_run_turn_degrees_pd(
-            self,
-            maxPower,
-            direction,
-            (int)roundf(fabsf(angle)),
-            stopBehavior
-            );
-        return mp_const_none;
-    }
-
     int requestedDirection = angle < 0.0f ? -1 : 1;
     int turnDegrees = (int)roundf(fabsf(angle));
 
-    evo_pair_exec_t st;
-    st.leftSpeed = maxPower * requestedDirection;
-    st.rightSpeed = -maxPower * requestedDirection;
-    st.degrees = turnDegrees;
-    st.stopBehavior = stopBehavior;
-    st.imuStraight = false;
-    st.imuRelative = false;
+    evo_pair_exec_t *st = &job->st;
+    job->kind = self->_useIMU ? EVO_PAIR_JOB_TURN_IMU : EVO_PAIR_JOB_TURN_ENCODER;
+    st->leftSpeed = maxPower * requestedDirection;
+    st->rightSpeed = -maxPower * requestedDirection;
+    st->degrees = turnDegrees;
+    st->stopBehavior = stopBehavior;
+    st->imuStraight = false;
+    st->imuRelative = false;
 
-    pair_init_move_degrees(self, &st);
-
-    float lastHeading = pair_get_imu_raw_heading(self);
-    float turnedAngle = 0.0f;
-    float previousError = angle;
-    float error = angle;
-    float turnIntegral = 0.0f;
-    uint32_t previousMs = mp_hal_ticks_ms();
-    bool hasPrevious = false;
-    float pidOutput = error * self->kpTurnIMU;
-    bool correcting = false;
-    uint32_t correctionStartMs = 0;
+    job->maxPower = maxPower;
+    job->requestedDirection = requestedDirection;
+    job->turnDegrees = turnDegrees;
+    job->correctionTimeMs = correctionTimeMs;
 
     self->busy = true;
-    while (1) {
-        MICROPY_EVENT_POLL_HOOK;
+    pair_init_move_degrees(self, st);
 
-        uint32_t now = mp_hal_ticks_ms();
-
-        if ((uint32_t)(now - previousMs) >= EVO_IMU_SAMPLE_MS) {
-            float heading = pair_get_imu_raw_heading(self);
-            turnedAngle += pair_heading_error(heading, lastHeading);
-            lastHeading = heading;
-            error = angle - turnedAngle;
-
-            uint32_t dt = now - previousMs;
-            float derivative = 0.0f;
-            if (hasPrevious && dt > 0) {
-                derivative = (error - previousError) * 1000.0f / (float)dt;
-            }
-
-            if (dt > 0) {
-                float candidateIntegral = turnIntegral
-                    + error * ((float)dt / 1000.0f);
-                float candidateOutput = error * self->kpTurnIMU
-                    + candidateIntegral * self->kiTurnIMU
-                    + derivative * self->kdTurnIMU;
-                if (candidateOutput >= -(float)maxPower
-                    && candidateOutput <= (float)maxPower) {
-                    turnIntegral = candidateIntegral;
-                }
-            }
-
-            pidOutput = error * self->kpTurnIMU
-                + turnIntegral * self->kiTurnIMU
-                + derivative * self->kdTurnIMU;
-            previousError = error;
-            previousMs = now;
-            hasPrevious = true;
-        }
-
-        bool reachedTarget = fabsf(error) <= 1.0f
-            || (angle > 0.0f && turnedAngle >= angle)
-            || (angle < 0.0f && turnedAngle <= angle)
-            || angle == 0.0f;
-
-        bool justReached = false;
-        if (!correcting && reachedTarget) {
-            correcting = true;
-            correctionStartMs = now;
-            justReached = true;
-        }
-
-        if (pair_is_stalled(self, &st) || maxPower == 0
-            || (correcting && !justReached
-                && (uint32_t)(now - correctionStartMs) >= (uint32_t)correctionTimeMs)) {
-            pair_apply_stop_now(self, stopBehavior);
-            break;
-        }
-
-        int turnPower;
-        if (!correcting || justReached) {
-            int directedProgress = (int)roundf(turnedAngle * (float)requestedDirection);
-            if (justReached) {
-                directedProgress = turnDegrees;
-            }
-            directedProgress = clamp_i(directedProgress, 0, turnDegrees);
-            int profileSpeed = pair_calc_degrees_profile_speed(self, &st, directedProgress);
-            int lowerSpeed = MIN(profileSpeed, st.endSpeed);
-            int magnitude = abs_i((int)roundf(pidOutput));
-            magnitude = clamp_i(magnitude, lowerSpeed, profileSpeed);
-            turnPower = magnitude * requestedDirection;
-        } else if (fabsf(error) <= 1.0f) {
-            turnPower = 0;
-        } else {
-            int correctionLimit = MIN(maxPower, st.endSpeed);
-            int minPower = MIN(
-                correctionLimit,
-                MAX(self->m1->speed_min_power, self->m2->speed_min_power)
-                );
-            turnPower = clamp_i((int)roundf(pidOutput), -correctionLimit, correctionLimit);
-            if (error > 0.0f && turnPower < minPower) {
-                turnPower = minPower;
-            } else if (error < 0.0f && turnPower > -minPower) {
-                turnPower = -minPower;
-            }
-        }
-
-        pair_update_encoder_state(self, &st);
-        int sync = st.encError * self->kpSync
-            + (st.encError - st.encPError) * self->kdSync;
-        int magnitude = abs_i(turnPower);
-        sync = clamp_i(sync, -magnitude, magnitude);
-        int commandDirection = turnPower < 0 ? -1 : 1;
-        int leftPower = clamp_i(
-            (magnitude - sync) * commandDirection,
-            -maxPower,
-            maxPower
-            );
-        int rightPower = clamp_i(
-            -(magnitude + sync) * commandDirection,
-            -maxPower,
-            maxPower
-            );
-
-        evo_motor_run_power_c(self->m1, leftPower);
-        evo_motor_run_power_c(self->m2, rightPower);
-
-        st.encPError = st.encError;
-        mp_hal_delay_ms(EVO_PAIR_LOOP_MS);
+    if (job->kind == EVO_PAIR_JOB_TURN_IMU) {
+        job->angle = angle;
+        job->lastHeading = pair_get_imu_raw_heading(self);
+        job->turnedAngle = 0.0f;
+        job->previousError = angle;
+        job->error = angle;
+        job->turnIntegral = 0.0f;
+        job->previousMs = mp_hal_ticks_ms();
+        job->hasPrevious = false;
+        job->pidOutput = angle * self->kpTurnIMU;
+        job->correcting = false;
+        job->correctionStartMs = 0;
     }
-    self->busy = false;
+}
+
+static mp_obj_t mp_turn(size_t n_args, const mp_obj_t *args) {
+    evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+    pair_job_cancel(self);
+    evo_pair_job_t job;
+    pair_begin_turn(self, &job, n_args, args);
+    pair_run_job(self, &job);
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_turn_obj, 3, 5, mp_turn);
 
+// ---- moves that do not block. start...() takes the same arguments as moveDegrees,
+// moveTime, straight and turn, and returns at once. The move is then stepped from a
+// timer through the MicroPython scheduler: in between the program's own bytecodes and
+// while it waits, with the same pause between loops as the blocking moves. It runs on
+// the MicroPython task, so it never uses I2C at the same moment as the program.
+
+#define EVO_PAIR_MAX_JOBS (4)
+
+MP_REGISTER_ROOT_POINTER(mp_obj_t evo_pair_running[4]);
+
+static esp_timer_handle_t pair_timer;
+static mp_sched_node_t pair_node;
+
+static void pair_service(mp_sched_node_t *node);
+
+static void pair_timer_callback(void *arg) {
+    (void)arg;
+    mp_sched_schedule_node(&pair_node, pair_service);
+}
+
+static void pair_arm(void) {
+    if (!esp_timer_is_active(pair_timer)) {
+        esp_timer_start_once(pair_timer, EVO_PAIR_LOOP_MS * 1000);
+    }
+}
+
+// Forgets the background move, leaving the motors as they are.
+static void pair_job_cancel(evo_motorpair_obj_t *self) {
+    evo_pair_job_t *job = self->job;
+    if (job != NULL && job->kind != EVO_PAIR_JOB_NONE) {
+        job->kind = EVO_PAIR_JOB_NONE;
+        self->busy = false;
+    }
+    for (int i = 0; i < EVO_PAIR_MAX_JOBS; i++) {
+        if (MP_STATE_PORT(evo_pair_running)[i] == MP_OBJ_FROM_PTR(self)) {
+            MP_STATE_PORT(evo_pair_running)[i] = MP_OBJ_NULL;
+        }
+    }
+}
+
+// True while the IMU's bus is in the middle of a transfer for the program.
+static bool pair_imu_bus_busy(evo_motorpair_obj_t *self) {
+    bool busy = false;
+    nlr_buf_t nlr;
+    if (nlr_push(&nlr) == 0) {
+        busy = mp_obj_is_true(mp_load_attr(mp_load_attr(self->imu, MP_QSTR_i2c), MP_QSTR_busy));
+        nlr_pop();
+    }
+    return busy;
+}
+
+static void pair_service(mp_sched_node_t *node) {
+    (void)node;
+    bool more = false;
+    for (int i = 0; i < EVO_PAIR_MAX_JOBS; i++) {
+        mp_obj_t obj = MP_STATE_PORT(evo_pair_running)[i];
+        if (obj == MP_OBJ_NULL) {
+            continue;
+        }
+        evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(obj);
+        evo_pair_job_t *job = self->job;
+        bool gyro = job->kind == EVO_PAIR_JOB_TURN_IMU
+            || (job->kind == EVO_PAIR_JOB_DEGREES && job->st.imuStraight);
+        if (gyro && pair_imu_bus_busy(self)) {
+            more = true;
+            continue;
+        }
+        nlr_buf_t nlr;
+        if (nlr_push(&nlr) == 0) {
+            if (pair_step_job(self, job)) {
+                pair_job_cancel(self);
+            } else {
+                more = true;
+            }
+            nlr_pop();
+        } else {
+            // Keep the error for check(). Do not leave the motors running.
+            self->jobError = MP_OBJ_FROM_PTR(nlr.ret_val);
+            pair_job_cancel(self);
+            if (nlr_push(&nlr) == 0) {
+                pair_apply_stop_now(self, EVO_STOP_COAST);
+                nlr_pop();
+            }
+        }
+    }
+    if (more) {
+        pair_arm();
+    }
+}
+
+void evo_motorpair_jobs_reset(void) {
+    if (pair_timer != NULL) {
+        esp_timer_stop(pair_timer);
+    }
+    pair_node.callback = NULL;
+    for (int i = 0; i < EVO_PAIR_MAX_JOBS; i++) {
+        mp_obj_t obj = MP_STATE_PORT(evo_pair_running)[i];
+        if (obj == MP_OBJ_NULL) {
+            continue;
+        }
+        nlr_buf_t nlr;
+        if (nlr_push(&nlr) == 0) {
+            pair_apply_stop_now(MP_OBJ_TO_PTR(obj), EVO_STOP_COAST);
+            nlr_pop();
+        }
+        pair_job_cancel(MP_OBJ_TO_PTR(obj));
+    }
+}
+
+static evo_pair_job_t *pair_new_job(evo_motorpair_obj_t *self) {
+    if (pair_timer == NULL) {
+        const esp_timer_create_args_t args = { .callback = pair_timer_callback, .name = "evo_pair" };
+        if (esp_timer_create(&args, &pair_timer) != ESP_OK) {
+            mp_raise_msg(&mp_type_OSError, MP_ERROR_TEXT("cannot create the motor timer"));
+        }
+    }
+    pair_job_cancel(self);
+    self->jobError = MP_OBJ_NULL;
+    if (self->job == NULL) {
+        self->job = m_new0(evo_pair_job_t, 1);
+    }
+    return self->job;
+}
+
+// Hands a move that has just been set up to the timer.
+static mp_obj_t pair_launch(evo_motorpair_obj_t *self) {
+    for (int i = 0; i < EVO_PAIR_MAX_JOBS; i++) {
+        if (MP_STATE_PORT(evo_pair_running)[i] == MP_OBJ_NULL) {
+            MP_STATE_PORT(evo_pair_running)[i] = MP_OBJ_FROM_PTR(self);
+            pair_arm();
+            return mp_const_none;
+        }
+    }
+    ((evo_pair_job_t *)self->job)->kind = EVO_PAIR_JOB_NONE;
+    self->busy = false;
+    pair_apply_stop_now(self, EVO_STOP_COAST);
+    mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("too many motor pairs are moving"));
+}
+
+static mp_obj_t mp_startDegrees(size_t n_args, const mp_obj_t *args) {
+    evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+    int leftSpeed = obj_get_rounded_int(args[1]);
+    int rightSpeed = obj_get_rounded_int(args[2]);
+    int degrees = mp_obj_get_int(args[3]);
+    int stopBehavior = (n_args >= 5)
+        ? normalize_stop_behavior_obj(args[4])
+        : self->stopBehavior;
+    pair_begin_degrees(self, pair_new_job(self), leftSpeed, rightSpeed, degrees, stopBehavior, false, false);
+    return pair_launch(self);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_startDegrees_obj, 4, 5, mp_startDegrees);
+
+static mp_obj_t mp_startTime(size_t n_args, const mp_obj_t *args) {
+    evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+    int leftSpeed = obj_get_rounded_int(args[1]);
+    int rightSpeed = obj_get_rounded_int(args[2]);
+    int timems = mp_obj_get_int(args[3]);
+    int slowdowntime = (n_args >= 5) ? mp_obj_get_int(args[4]) : 200;
+    int stopBehavior = (n_args >= 6)
+        ? normalize_stop_behavior_obj(args[5])
+        : self->stopBehavior;
+    if (timems < 0) {
+        mp_raise_ValueError(MP_ERROR_TEXT("time must be >= 0"));
+    }
+    pair_begin_time(self, pair_new_job(self), leftSpeed, rightSpeed, timems, slowdowntime, stopBehavior);
+    return pair_launch(self);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_startTime_obj, 4, 6, mp_startTime);
+
+static mp_obj_t mp_startStraight(size_t n_args, const mp_obj_t *args) {
+    evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+    pair_begin_straight(self, pair_new_job(self), n_args, args);
+    return pair_launch(self);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_startStraight_obj, 3, 5, mp_startStraight);
+
+static mp_obj_t mp_startTurn(size_t n_args, const mp_obj_t *args) {
+    evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
+    pair_begin_turn(self, pair_new_job(self), n_args, args);
+    return pair_launch(self);
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_startTurn_obj, 3, 5, mp_startTurn);
+
+// True while a started move is going.
+static mp_obj_t mp_running(mp_obj_t self_in) {
+    evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    evo_pair_job_t *job = self->job;
+    return mp_obj_new_bool(job != NULL && job->kind != EVO_PAIR_JOB_NONE);
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(mp_running_obj, mp_running);
+
+// Raises the error that ended the last started move, if one did.
+static mp_obj_t mp_check(mp_obj_t self_in) {
+    evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    mp_obj_t error = self->jobError;
+    if (error != MP_OBJ_NULL) {
+        self->jobError = MP_OBJ_NULL;
+        nlr_raise(error);
+    }
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(mp_check_obj, mp_check);
+
+static mp_obj_t mp_cancel(mp_obj_t self_in) {
+    pair_job_cancel(MP_OBJ_TO_PTR(self_in));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(mp_cancel_obj, mp_cancel);
+
 
 static mp_obj_t evo_motorpair_deinit_method(mp_obj_t self_in) {
     evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(self_in);
+    pair_job_cancel(self);
     self->busy = false;
     pair_apply_stop_now(self, EVO_STOP_BRAKE);
     return mp_const_none;
@@ -1339,6 +1605,14 @@ static const mp_rom_map_elem_t evo_motorpair_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_getIMUTurnPID),          MP_ROM_PTR(&mp_getIMUTurnPID_obj) },
     { MP_ROM_QSTR(MP_QSTR_straight),               MP_ROM_PTR(&mp_straight_obj) },
     { MP_ROM_QSTR(MP_QSTR_turn),                   MP_ROM_PTR(&mp_turn_obj) },
+
+    { MP_ROM_QSTR(MP_QSTR_startDegrees),           MP_ROM_PTR(&mp_startDegrees_obj) },
+    { MP_ROM_QSTR(MP_QSTR_startTime),              MP_ROM_PTR(&mp_startTime_obj) },
+    { MP_ROM_QSTR(MP_QSTR_startStraight),          MP_ROM_PTR(&mp_startStraight_obj) },
+    { MP_ROM_QSTR(MP_QSTR_startTurn),              MP_ROM_PTR(&mp_startTurn_obj) },
+    { MP_ROM_QSTR(MP_QSTR_running),                MP_ROM_PTR(&mp_running_obj) },
+    { MP_ROM_QSTR(MP_QSTR_check),                  MP_ROM_PTR(&mp_check_obj) },
+    { MP_ROM_QSTR(MP_QSTR_cancel),                 MP_ROM_PTR(&mp_cancel_obj) },
 
     { MP_ROM_QSTR(MP_QSTR_hold),                   MP_ROM_PTR(&mp_hold_obj) },
     { MP_ROM_QSTR(MP_QSTR_brake),                  MP_ROM_PTR(&mp_brake_obj) },

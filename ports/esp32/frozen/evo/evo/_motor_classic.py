@@ -5,9 +5,11 @@ camelCase functions are passed on to it unchanged.
 """
 
 import math
+import time
 
 import _evo
 
+from . import _async
 from ._common import acceleration as _both, clamp, motor_args
 from .parameters import Stop
 from .tools import StopWatch, wait as _wait
@@ -17,6 +19,19 @@ _TICK = 10  # ms
 # Motors with a command that goes on while the program does other things.
 _active = []
 _timer = None
+
+# Pairs that have started a move in the background.
+_pairs = []
+
+
+def stop_all():
+    """Stops what is still moving on its own, when a program ends."""
+    for pair in _pairs:
+        if pair._pair.running():
+            pair.stop()
+    del _pairs[:]
+    for motor in _active[:]:
+        motor.stop()
 
 
 def _tick(_=None):
@@ -49,6 +64,7 @@ class EvoMotor:
         self._offset = 0
         self._max_speed = 5000.0
         self._job = None
+        self._restore = None  # settings to put back when the job ends
 
     def native(self):
         self._cancel()
@@ -59,7 +75,9 @@ class EvoMotor:
         method = getattr(self._motor, name)
 
         def call(*args):
-            self._cancel()
+            # Reading or setting something does not take the motor from a move.
+            if not name.startswith(("get", "set")):
+                self._cancel()
             return method(*args)
 
         return call
@@ -72,9 +90,14 @@ class EvoMotor:
             self._max_speed = abs(float(speed))
 
     def _cancel(self):
+        """A command for this motor: whatever had it before is over."""
+        _async.Claim((self.port,))
         self._job = None
         if self in _active:
             _active.remove(self)
+        if self._restore is not None:
+            restore, self._restore = self._restore, None
+            restore()
 
     # ---- measuring
 
@@ -88,7 +111,7 @@ class EvoMotor:
 
     def speed(self, window=50):
         start = self._motor.getAngle()
-        _wait(window)
+        time.sleep_ms(int(window))
         return (self._motor.getAngle() - start) * 1000 / window / self._gear
 
     def stalled(self):
@@ -127,12 +150,14 @@ class EvoMotor:
         """Speed of the motor shaft, limited."""
         return clamp(speed, -self._max_speed, self._max_speed) * self._gear
 
-    def _start(self, job, wait):
+    def _start(self, job, wait, result=None, restore=None):
+        """Runs ``job``. With ``wait``, waits for it or returns it to be awaited."""
         self._cancel()
         self._motor.clearStall()
         self._motor.resetSpeedControl()
         self._job = job
-        if wait:
+        self._restore = restore
+        if wait and not _async.run_task():
             try:
                 while self._job is not None:
                     self._step()
@@ -140,10 +165,23 @@ class EvoMotor:
             except BaseException:
                 self.stop()
                 raise
-        else:
-            _active.append(self)
-            _start_timer()
-            self._step()
+            return result() if result else None
+        _active.append(self)
+        _start_timer()
+        self._step()
+        if not wait:
+            return None
+
+        def steps():
+            while self._job is job:
+                yield
+            return result() if result else None
+
+        def cancel():
+            if self._job is job:
+                self.stop()
+
+        return _async.Awaitable(steps(), cancel)
 
     def _end(self, then):
         self._cancel()
@@ -181,7 +219,7 @@ class EvoMotor:
                 return True
             self._motor.runSpeed(dps)
 
-        self._start(job, wait)
+        return self._start(job, wait)
 
     def _to(self, speed, target, then, wait):
         """target is the angle of the motor shaft."""
@@ -197,15 +235,16 @@ class EvoMotor:
                 return True
             self._motor.runSpeed(dps)
 
-        self._start(job, wait)
+        return self._start(job, wait)
 
     def run_angle(self, speed, rotation_angle, then=Stop.HOLD, wait=True):
         if speed < 0:
             rotation_angle = -rotation_angle
-        self._to(speed, self._motor.getAngle() + rotation_angle * self._gear, then, wait)
+        target = self._motor.getAngle() + rotation_angle * self._gear
+        return self._to(speed, target, then, wait)
 
     def run_target(self, speed, target_angle, then=Stop.HOLD, wait=True):
-        self._to(speed, (target_angle - self._offset) * self._gear, then, wait)
+        return self._to(speed, (target_angle - self._offset) * self._gear, then, wait)
 
     def run_until_stalled(self, speed, then=Stop.COAST, duty_limit=100):
         dps = self._speed_dps(speed)
@@ -220,14 +259,14 @@ class EvoMotor:
                 return True
             self._motor.runSpeed(dps)
 
-        self._motor.setSpeedLimits(min(120, most), most)
-        self._motor.setStallTimeout(200)
-        try:
-            self._start(job, True)
-        finally:
+        def restore():
             self._motor.setSpeedLimits(120, 4095)
             self._motor.setStallTimeout(timeout)
-        return self.angle()
+
+        self._cancel()  # first, so that an earlier restore does not undo these
+        self._motor.setSpeedLimits(min(120, most), most)
+        self._motor.setStallTimeout(200)
+        return self._start(job, True, self.angle, restore)
 
     def track_target(self, target_angle):
         target = (target_angle - self._offset) * self._gear
@@ -263,6 +302,53 @@ class EvoMotorPair:
         self._make()
         if wheel_diameter is not None:
             self.set_robot(wheel_diameter, axle_track, trim)
+
+    def _lost(self, taken):
+        """Another command took one of the motors: the other may not run on alone."""
+        if self._pair.running():
+            self._pair.cancel()
+            for motor in (self.left_motor, self.right_motor):
+                if motor.port not in taken:
+                    motor._motor.coast()
+
+    def _launch(self, start, args, wait):
+        """Starts a move that is stepped in the background, not by this program."""
+        claim = _async.Claim((self.left_motor.port, self.right_motor.port), self._lost)
+        pair = self._pair
+        getattr(pair, start)(*args)
+        if self not in _pairs:
+            _pairs.append(self)
+        if not wait:
+            return None
+
+        def steps():
+            while claim.current() and pair.running():
+                yield
+            pair.check()
+
+        def cancel():
+            if claim.current():
+                pair.stop(Stop.COAST)
+
+        return _async.Awaitable(steps(), cancel)
+
+    def _move(self, blocking, start, args, wait=True):
+        if wait and not _async.run_task():
+            getattr(self._pair, blocking)(*args)
+            return None
+        return self._launch(start, args, wait)
+
+    def moveDegrees(self, *args):
+        self.left_motor._cancel()
+        self.right_motor._cancel()
+        return self._move("moveDegrees", "startDegrees", args)
+
+    runDegrees = moveDegrees
+
+    def moveTime(self, *args):
+        self.left_motor._cancel()
+        self.right_motor._cancel()
+        return self._move("moveTime", "startTime", args)
 
     def _make(self):
         imu = getattr(self._imu, "device", self._imu)
@@ -320,43 +406,39 @@ class EvoMotorPair:
         self.left_motor.reset_angle(self.left_motor.angle())
         self.right_motor.reset_angle(self.right_motor.angle())
 
-    def _wheels(self, left_mm, right_mm, power, then):
+    def _wheels(self, left_mm, right_mm, power, then, wait):
         length = max(abs(left_mm), abs(right_mm))
         degrees = int(round(self._degrees(length)))
         if not degrees:
-            return
+            return _async.done() if wait else None
         self._begin_move()
-        self._pair.moveDegrees(power * left_mm / length, power * right_mm / length, degrees, then)
-
-    def _no_wait(self, wait):
-        if not wait:
-            raise NotImplementedError("wait=False needs the EvoX1EV2")
+        args = (power * left_mm / length, power * right_mm / length, degrees, then)
+        return self._move("moveDegrees", "startDegrees", args, wait)
 
     def straight(self, distance, then=Stop.HOLD, wait=True):
-        self._no_wait(wait)
         self._need_robot()
         if not self._gyro:
-            return self._wheels(distance, distance, self._straight_power, then)
+            return self._wheels(distance, distance, self._straight_power, then, wait)
         degrees = int(round(self._degrees(abs(distance))))
-        if degrees:
-            self._begin_move()
-            power = self._straight_power if distance > 0 else -self._straight_power
-            self._pair.straight(power, degrees, then)
+        if not degrees:
+            return _async.done() if wait else None
+        self._begin_move()
+        power = self._straight_power if distance > 0 else -self._straight_power
+        return self._move("straight", "startStraight", (power, degrees, then), wait)
 
     def turn(self, angle, then=Stop.HOLD, wait=True, absolute=False):
-        self._no_wait(wait)
         self._need_robot()
         if absolute:
             angle -= self.angle()
         if not self._gyro:
             arc = math.radians(angle) * self._track / 2
-            return self._wheels(arc, -arc, self._turn_power, then)
-        if angle:
-            self._begin_move()
-            self._pair.turn(self._turn_power, angle, then)
+            return self._wheels(arc, -arc, self._turn_power, then, wait)
+        if not angle:
+            return _async.done() if wait else None
+        self._begin_move()
+        return self._move("turn", "startTurn", (self._turn_power, angle, then), wait)
 
     def arc(self, radius, angle=None, distance=None, then=Stop.HOLD, wait=True):
-        self._no_wait(wait)
         self._need_robot()
         if not radius:
             raise ValueError("the radius cannot be zero: use turn()")
@@ -366,10 +448,10 @@ class EvoMotorPair:
             angle = math.degrees(distance / abs(radius))
         centre = math.radians(abs(radius) * angle)
         side = math.radians(-angle if radius < 0 else angle) * self._track / 2
-        self._wheels(centre + side, centre - side, self._straight_power, then)
+        return self._wheels(centre + side, centre - side, self._straight_power, then, wait)
 
     def arc_distance(self, radius, distance, then=Stop.HOLD, wait=True):
-        self.arc(radius, distance=distance, then=then, wait=wait)
+        return self.arc(radius, distance=distance, then=then, wait=wait)
 
     def drive(self, speed, turn_rate):
         """Keeps driving until the next command. mm/s and deg/s."""
@@ -406,7 +488,7 @@ class EvoMotorPair:
         self.stop(Stop.HOLD)
 
     def done(self):
-        return self.left_motor.done() and self.right_motor.done()
+        return self.left_motor.done() and self.right_motor.done() and not self._pair.running()
 
     def stalled(self):
         return self._pair.getStalled()
@@ -415,7 +497,7 @@ class EvoMotorPair:
         """(distance, speed, angle, turn_rate)."""
         self._need_robot()
         first = self._travel()
-        _wait(50)
+        time.sleep_ms(50)
         distance, angle = self._travel()
         return (
             self._distance + distance,
@@ -442,6 +524,7 @@ class EvoMotorPair:
     def use_gyro(self, gyro):
         """use_gyro(imu) sets the gyro and turns it on; use_gyro(False) and (True) switch it."""
         if gyro is not True and gyro is not False:
+            self.stop()  # before the native pair is replaced
             self._imu = gyro
             self._make()
             gyro = True

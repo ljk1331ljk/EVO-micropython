@@ -2,10 +2,24 @@
 
 import time
 
+from . import _async
+
 
 def wait(ms):
-    """Wait for ``ms`` milliseconds."""
-    time.sleep_ms(int(ms))
+    """Wait for ``ms`` milliseconds. Inside run_task(), ``await`` it."""
+    ms = int(ms)
+    if not _async.run_task():
+        time.sleep_ms(ms)
+        return None
+    return _async.Awaitable(_until(time.ticks_add(time.ticks_ms(), ms), ms))
+
+
+def _until(end, ms):
+    if ms <= 0:
+        yield  # once, so that a loop with wait(0) lets the other tasks run
+        return
+    while time.ticks_diff(end, time.ticks_ms()) > 0:
+        yield
 
 
 class StopWatch:

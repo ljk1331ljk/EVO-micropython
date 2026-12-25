@@ -2,11 +2,14 @@
 
 import sys
 
+import time
+
 from machine import Pin, PWM
 
 import _evo
 import pins
 
+from . import _async
 from .parameters import Button, Color
 from .tools import wait
 
@@ -115,13 +118,38 @@ class _RGB:
 
 
 class _Speaker:
+    _tone = None  # the PWM of the beep that is sounding
+    _claim = None  # of the newest beep
+
     def beep(self, frequency=500, duration=100):
-        if "EvoPrograms" in sys.modules:  # timing a slow start
-            sys.modules["EvoPrograms"].mark("beep")
-        tone = PWM(Pin(pins.BUZZER_PIN), freq=int(frequency), duty_u16=32768)
-        try:
-            wait(duration)
-        finally:
+        """Inside run_task(), ``await`` it. A new beep ends the one before."""
+        claim = _Speaker._claim = _async.Claim(("speaker",))
+        self._quiet()
+        _Speaker._tone = PWM(Pin(pins.BUZZER_PIN), freq=int(frequency), duty_u16=32768)
+
+        def quiet():
+            if claim.current():
+                self._quiet()
+
+        if not _async.run_task():
+            try:
+                wait(duration)
+            finally:
+                quiet()
+            return
+        _async.later(duration, quiet)  # also when it is not awaited
+        end = time.ticks_add(time.ticks_ms(), int(duration))
+
+        def steps():
+            while claim.current() and time.ticks_diff(end, time.ticks_ms()) > 0:
+                yield
+            quiet()
+
+        return _async.Awaitable(steps(), quiet)
+
+    def _quiet(self):
+        tone, _Speaker._tone = _Speaker._tone, None
+        if tone is not None:
             tone.deinit()
 
 

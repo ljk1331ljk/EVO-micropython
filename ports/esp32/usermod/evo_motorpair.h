@@ -51,8 +51,13 @@ typedef struct _evo_motorpair_obj_t {
     uint32_t runLastLeftUpdateMs;
     uint32_t runLastRightUpdateMs;
     bool busy;
+    void *job; // the move started by start...()
+    mp_obj_t jobError;
 } evo_motorpair_obj_t;
 
 extern const mp_obj_type_t evo_motorpair_type;
+
+// Ends the background moves, at a soft reset.
+void evo_motorpair_jobs_reset(void);
 
 #endif // EVO_MOTORPAIR_H
