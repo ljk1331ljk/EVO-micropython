@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "name": "EVO MicroPython Firmware",
+  "version": "v2.0.0-beta.1",
+  "channel": "beta",
+  "repository": "ljk1331ljk/EVO-micropython",
+  "commit": "ea4df0feaff82e75f0441dd69e2d61628b4693fe",
+  "release_tag": "v2.0.0-beta.1",
+  "prerelease": true,
+  "generated_at": "2026-12-25T16:29:16Z",
+  "devices": [
+    {
+      "id": "EVOX1E",
+      "board": "EVOX1E",
+      "variant": "SPIRAM_OCT",
+      "product": "EVOX1E",
+      "port": "esp32",
+      "chip": "esp32",
+      "capabilities": {
+        "multiple_programs": {
+          "supported": true,
+          "root": "/programs",
+          "main_file": "main.py"
+        }
+      },
+      "assets": {
+        "bootloader": {
+          "file": "EVOX1E-SPIRAM_OCT-20261225-v2.0.0-beta.1.bootloader.bin",
+          "offset": "0x0",
+          "sha256": "f78b63ff7918323283cce2f38a611bc773bb7be3ed0512e5bcb410e5b068d534",
+          "size": 19232,
+          "url": "https://ljk1331ljk.github.io/EVO-micropython/firmware/v2.0.0-beta.1/evox1e/bootloader.bin"
+        },
+        "partition_table": {
+          "file": "EVOX1E-SPIRAM_OCT-20261225-v2.0.0-beta.1.partition-table.bin",
+          "offset": "0x8000",
+          "sha256": "2929fd95235d005ae58e3b590c66a02e0a81ea1b8d4d506104afc3f8f1a5494f",
+          "size": 3072,
+          "url": "https://ljk1331ljk.github.io/EVO-micropython/firmware/v2.0.0-beta.1/evox1e/partition-table.bin"
+        },
+        "application": {
+          "file": "EVOX1E-SPIRAM_OCT-20261225-v2.0.0-beta.1.micropython.bin",
+          "offset": "0x10000",
+          "sha256": "5b79302d4c020c0912bcd7dea3458e1cc06b58b72af2f81b6074abce0893696b",
+          "size": 1937808,
+          "url": "https://ljk1331ljk.github.io/EVO-micropython/firmware/v2.0.0-beta.1/evox1e/micropython.bin"
+        }
+      },
+      "flash_sequence": [
+        {
+          "path": "bootloader.bin",
+          "address": "0x0",
+          "description": "Bootloader"
+        },
+        {
+          "path": "partition-table.bin",
+          "address": "0x8000",
+          "description": "Partition table"
+        },
+        {
+          "path": "micropython.bin",
+          "address": "0x10000",
+          "description": "MicroPython"
+        }
+      ]
+    },
+    {
+      "id": "EVOX1EV2",
+      "board": "EVOX1EV2",
+      "variant": "SPIRAM_OCT",
+      "product": "EVOX1EV2",
+      "port": "esp32",
+      "chip": "esp32",
+      "capabilities": {
+        "multiple_programs": {
+          "supported": true,
+          "root": "/programs",
+          "main_file": "main.py"
+        }
+      },
+      "assets": {
+        "bootloader": {
+          "file": "EVOX1EV2-SPIRAM_OCT-20261225-v2.0.0-beta.1.bootloader.bin",
+          "offset": "0x0",
+          "sha256": "ec2bd2c2be2694b502f4bb071a777ce146cc33dd560a95762d58aecbe9a9df6f",
+          "size": 19232,
+          "url": "https://ljk1331ljk.github.io/EVO-micropython/firmware/v2.0.0-beta.1/evox1ev2/bootloader.bin"
+        },
+        "partition_table": {
+          "file": "EVOX1EV2-SPIRAM_OCT-20261225-v2.0.0-beta.1.partition-table.bin",
+          "offset": "0x8000",
+          "sha256": "2929fd95235d005ae58e3b590c66a02e0a81ea1b8d4d506104afc3f8f1a5494f",
+          "size": 3072,
+          "url": "https://ljk1331ljk.github.io/EVO-micropython/firmware/v2.0.0-beta.1/evox1ev2/partition-table.bin"
+        },
+        "application": {
+          "file": "EVOX1EV2-SPIRAM_OCT-20261225-v2.0.0-beta.1.micropython.bin",
+          "offset": "0x10000",
+          "sha256": "90f82fe51ad57658207ea6510e0ca89d9a7c2626b6167cb8f0214ef0459ba91b",
+          "size": 1979232,
+          "url": "https://ljk1331ljk.github.io/EVO-micropython/firmware/v2.0.0-beta.1/evox1ev2/micropython.bin"
+        }
+      },
+      "flash_sequence": [
+        {
+          "path": "bootloader.bin",
+          "address": "0x0",
+          "description": "Bootloader"
+        },
+        {
+          "path": "partition-table.bin",
+          "address": "0x8000",
+          "description": "Partition table"
+        },
+        {
+          "path": "micropython.bin",
+          "address": "0x10000",
+          "description": "MicroPython"
+        }
+      ]
+    },
+    {
+      "id": "EVOX1P",
+      "board": "EVOX1P",
+      "variant": "SPIRAM_OCT",
+      "product": "EVOX1P",
+      "port": "esp32",
+      "chip": "esp32",
+      "capabilities": {
+        "multiple_programs": {
+          "supported": true,
+          "root": "/programs",
+          "main_file": "main.py"
+        }
+      },
+      "assets": {
+        "bootloader": {
+          "file": "EVOX1P-SPIRAM_OCT-20261225-v2.0.0-beta.1.bootloader.bin",
+          "offset": "0x0",
+          "sha256": "a3faebde9b54c697a04074f47fd7a95f69ab3253bb976b88d36145fee7a5f59c",
+          "size": 19232,
+          "url": "https://ljk1331ljk.github.io/EVO-micropython/firmware/v2.0.0-beta.1/evox1p/bootloader.bin"
+        },
+        "partition_table": {
+          "file": "EVOX1P-SPIRAM_OCT-20261225-v2.0.0-beta.1.partition-table.bin",
+          "offset": "0x8000",
+          "sha256": "2929fd95235d005ae58e3b590c66a02e0a81ea1b8d4d506104afc3f8f1a5494f",
+          "size": 3072,
+          "url": "https://ljk1331ljk.github.io/EVO-micropython/firmware/v2.0.0-beta.1/evox1p/partition-table.bin"
+        },
+        "application": {
+          "file": "EVOX1P-SPIRAM_OCT-20261225-v2.0.0-beta.1.micropython.bin",
+          "offset": "0x10000",
+          "sha256": "9c383bbba2bcf04ea72fb05b02cdaee24a64b4c1f142d7c2a5a101dc0f2a3155",
+          "size": 1942112,
+          "url": "https://ljk1331ljk.github.io/EVO-micropython/firmware/v2.0.0-beta.1/evox1p/micropython.bin"
+        }
+      },
+      "flash_sequence": [
+        {
+          "path": "bootloader.bin",
+          "address": "0x0",
+          "description": "Bootloader"
+        },
+        {
+          "path": "partition-table.bin",
+          "address": "0x8000",
+          "description": "Partition table"
+        },
+        {
+          "path": "micropython.bin",
+          "address": "0x10000",
+          "description": "MicroPython"
+        }
+      ]
+    }
+  ],
+  "base_url": "https://ljk1331ljk.github.io/EVO-micropython/firmware/v2.0.0-beta.1"
+}
