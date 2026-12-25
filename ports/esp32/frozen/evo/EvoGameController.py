@@ -16,10 +16,14 @@
 
 import bluetooth
 import struct
+import sys
 import time
 from micropython import const
 
 # IRQs
+# Events of a computer connected to the board, which EvoDownloadManager serves:
+# connect, disconnect, write and MTU exchange.
+_COMPUTER_IRQS = (1, 2, 3, 21)
 _IRQ_SCAN_RESULT = const(5)
 _IRQ_SCAN_DONE = const(6)
 _IRQ_PERIPHERAL_CONNECT = const(7)
@@ -509,6 +513,13 @@ class EvoGameController:
         return self._name_pattern in adv_name
 
     def _irq(self, event, data):
+        if event in _COMPUTER_IRQS:
+            # So that a download or a stop still arrives.
+            manager = sys.modules.get("EvoDownloadManager")
+            if manager is not None:
+                manager.forward_irq(event, data)
+            return
+
         if event == _IRQ_SCAN_RESULT:
             addr_type, addr, adv_type, rssi, adv_data = data
 

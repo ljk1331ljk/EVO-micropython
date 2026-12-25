@@ -845,6 +845,7 @@ class EvoDownloadManager:
 
         self._ble = None  # set by _ble_setup(), when Bluetooth is wanted
         self._link = "ble"  # where the last command came from: replies go there
+        self._sending = False  # a message is partly on its way
         self._conn_handle = None
         self._att_payload = DEFAULT_ATT_PAYLOAD
 
@@ -1048,6 +1049,7 @@ class EvoDownloadManager:
             self._uploaded = []
             self._run_next = None
             self._queue_overflow_reported = False
+            self._capture_print(True)
 
             self._notify_json(
                 {
@@ -1058,6 +1060,8 @@ class EvoDownloadManager:
 
         elif event == _IRQ_MTU_EXCHANGED:
             conn_handle, mtu = data
+            if conn_handle != self._conn_handle:
+                return  # a program's own connection, to a gamepad
             self._att_payload = max(DEFAULT_ATT_PAYLOAD, min(mtu, PREFERRED_MTU) - 3)
 
         elif event == _IRQ_CENTRAL_DISCONNECT:
@@ -1066,6 +1070,7 @@ class EvoDownloadManager:
             if self._conn_handle == conn_handle:
                 self._conn_handle = None
                 self._att_payload = DEFAULT_ATT_PAYLOAD
+                self._capture_print(False)
 
             if self._link == "ble":
                 self._abort_put("DISCONNECTED", notify=False, remove_tmp=False)
@@ -1152,9 +1157,25 @@ class EvoDownloadManager:
 
         if self._link == "usb":
             # One write, so what a program prints cannot land in the middle.
+            # It is no print, so it is not copied to Bluetooth.
+            mute = getattr(_evo, "ble_print_mute", None)
+            if mute is not None:
+                mute(True)
             sys.stdout.write("\x1eEV" + payload.decode())
+            if mute is not None:
+                mute(False)
             return
 
+        self._notify_ble(payload)
+
+    def _notify_ble(self, payload):
+        self._sending = True
+        try:
+            self._notify_pieces(payload)
+        finally:
+            self._sending = False
+
+    def _notify_pieces(self, payload):
         sent = 0
         size = self._att_payload
 
@@ -1183,6 +1204,51 @@ class EvoDownloadManager:
                     gc.collect()
                 except Exception:
                     pass
+
+    # -------------------------------------------------------------------------
+    # print() over Bluetooth
+    # -------------------------------------------------------------------------
+
+    def _capture_print(self, on):
+        """Keeps what is printed from now on, to send while a computer is
+        connected over Bluetooth."""
+        capture = getattr(_evo, "ble_print", None)
+        if capture is not None:
+            capture(self._print_cb if on else None)
+
+    def _print_cb(self, _):
+        # One message each time, so that printing cannot hold up the program or
+        # a command such as STOP_PROGRAM.
+        if not self._sending:
+            self._send_print()
+
+    def _send_print(self):
+        """Sends one message of printed text. False when there is none."""
+        if self._conn_handle is None:
+            return False
+        # What fits one notification, with room for the JSON around it.
+        text, lost = _evo.ble_print_read(max(40, self._att_payload - 64))
+        if not text and not lost:
+            return False
+        message = {"op": "CONSOLE", "stream": "stdout", "text": text}
+        if lost:
+            message["dropped"] = lost  # bytes skipped before this text
+        self._notify_ble(ujson.dumps(message).encode() + b"\n")
+        return True
+
+    def flush_print(self, limit=12):
+        """Sends what is still waiting, so that it arrives before what follows."""
+        if getattr(_evo, "ble_print_read", None) is None:
+            return
+        for _ in range(limit):
+            if not self._send_print():
+                return
+            utime.sleep_ms(NOTIFY_CHUNK_DELAY_MS)
+
+    def _notify_after_print(self, obj):
+        if obj.get("op") != "PROGRAM_STARTED":
+            self.flush_print()
+        self._notify_json(obj)
 
     def _error(self, code, msg=None, extra=None):
         o = {
@@ -1296,8 +1362,15 @@ class EvoDownloadManager:
             return
 
         if str(cmd.get("op", "")).strip().upper() == "STOP_PROGRAM":
-            EvoPrograms.stop_program()
-            self._notify_json({"op": "PROGRAM_STOPPED"})
+            if not _menu_board():
+                self._error(
+                    "STOP_UNSUPPORTED", "this board cannot stop a program; use its reset button"
+                )
+            elif EvoPrograms.stop_program():
+                # PROGRAM_STOPPED follows once the program has ended.
+                self._notify_json({"op": "PROGRAM_STOPPING"})
+            else:
+                self._notify_json({"op": "PROGRAM_STOPPED", "was_running": False})
             return
 
         self._handle_cmd(cmd)
@@ -1481,6 +1554,9 @@ class EvoDownloadManager:
                     "ack_every": self._ack_every,
                     "live_readings": _menu_board(),
                     "live_servo": _menu_board(),
+                    "program_events": _menu_board(),
+                    "print_output": getattr(_evo, "ble_print", None) is not None,
+                    "running_program": EvoPrograms.running_program(),
                 }
             )
             self._notify_json(reply)
@@ -2043,6 +2119,27 @@ def usb_start():
         )
     _service_instance.usb_start()
     return _service_instance
+
+
+def notify(obj, now=False):
+    """Sends ``obj`` to the computer. Unless ``now``, it is sent between the
+    other messages, so that the pieces of two cannot get mixed."""
+    if _service_instance is None:
+        return
+    if not now:
+        try:
+            micropython.schedule(_service_instance._notify_after_print, obj)
+            return
+        except RuntimeError:
+            pass
+    _service_instance._notify_after_print(obj)
+
+
+def forward_irq(event, data):
+    """For a program that has taken over the Bluetooth events, such as for a
+    gamepad: hands on the ones from the computer."""
+    if _service_instance is not None and _service_instance._ble is not None:
+        _service_instance._irq(event, data)
 
 
 def reclaim():

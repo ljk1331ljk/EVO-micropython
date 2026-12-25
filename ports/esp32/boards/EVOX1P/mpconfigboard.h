@@ -16,5 +16,7 @@
 #define EVO_DEVICE_TYPE "EVO-X1P"
 #define EVO_CONTROLLER_TYPE "EVO-X1P"
 #define EVO_MULTIPLE_PROGRAM_FILESYSTEM (true)
+// What is printed also goes to a computer connected over Bluetooth.
+#define MICROPY_HW_EVO_BLE_PRINT (1)
 #define EVO_DEFAULT_BLE_DOWNLOAD_ENABLED (true)
 #define EVO_DEFAULT_BLE_DOWNLOAD_ON_BOOT (false)

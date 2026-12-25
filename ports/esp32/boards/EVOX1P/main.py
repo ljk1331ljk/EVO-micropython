@@ -272,8 +272,7 @@ def run_project(project_name):
         try:
             return EvoPrograms.run(main_file, PROJECT_ROOT)
         except Exception as e:
-            print("Program failed:", repr(e))
-            display_error(e)
+            display_error(e)  # EvoPrograms has printed the traceback
             wait_for_select(seen)
             return False
 

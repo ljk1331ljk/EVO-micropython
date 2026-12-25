@@ -21,6 +21,12 @@ MP_DECLARE_CONST_FUN_OBJ_1(evo_usb_link_obj);
 MP_DECLARE_CONST_FUN_OBJ_0(evo_usb_read_obj);
 MP_DECLARE_CONST_FUN_OBJ_0(evo_usb_menu_stopped_obj);
 #endif
+#if MICROPY_HW_EVO_BLE_PRINT
+#include "evo_ble_print.h"
+MP_DECLARE_CONST_FUN_OBJ_1(evo_ble_print_obj);
+MP_DECLARE_CONST_FUN_OBJ_1(evo_ble_print_read_obj);
+MP_DECLARE_CONST_FUN_OBJ_1(evo_ble_print_mute_obj);
+#endif
 #if MICROPY_HW_EVO_RP2354
 #include "evo_v4_api.h"
 #endif
@@ -33,6 +39,9 @@ void evo_soft_reset_cleanup(void) {
     evo_pwm_clear_singleton();
     #if MICROPY_HW_EVO_USB_LINK
     evo_usb_link_reset();
+    #endif
+    #if MICROPY_HW_EVO_BLE_PRINT
+    evo_ble_print_reset();
     #endif
 }
 
@@ -911,6 +920,11 @@ static const mp_rom_map_elem_t evo_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_usb_link), MP_ROM_PTR(&evo_usb_link_obj) },
     { MP_ROM_QSTR(MP_QSTR_usb_read), MP_ROM_PTR(&evo_usb_read_obj) },
     { MP_ROM_QSTR(MP_QSTR_usb_menu_stopped), MP_ROM_PTR(&evo_usb_menu_stopped_obj) },
+    #endif
+    #if MICROPY_HW_EVO_BLE_PRINT
+    { MP_ROM_QSTR(MP_QSTR_ble_print), MP_ROM_PTR(&evo_ble_print_obj) },
+    { MP_ROM_QSTR(MP_QSTR_ble_print_read), MP_ROM_PTR(&evo_ble_print_read_obj) },
+    { MP_ROM_QSTR(MP_QSTR_ble_print_mute), MP_ROM_PTR(&evo_ble_print_mute_obj) },
     #endif
     { MP_ROM_QSTR(MP_QSTR_get_multiple_program_filesystem), MP_ROM_PTR(&get_multiple_program_filesystem_obj) },
     { MP_ROM_QSTR(MP_QSTR_get_firmware_version), MP_ROM_PTR(&get_firmware_version_obj) },

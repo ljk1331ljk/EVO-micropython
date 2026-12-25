@@ -19,6 +19,20 @@ GEEK_SERVO_CONTINUOUS = const(3)
 DEFAULT = const(4)
 
 
+_made = []  # the servos of the running program
+
+
+def release_all():
+    """Lets go of every servo made so far, so that none keeps turning."""
+    for servo in _made:
+        servo.deinit()
+    forget_all()
+
+
+def forget_all():
+    del _made[:]
+
+
 class EvoServo:
     def __init__(self, port, servo_type=DEFAULT, gpio_freq=50):
         self._type = int(servo_type)
@@ -99,6 +113,8 @@ class EvoServo:
             self._max_p = 2500
             self._min_r = -100
             self._max_r = 100
+
+        _made.append(self)
 
     def setPulse(self, min_pulse, max_pulse):
         self._min_p = int(min_pulse)
