@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "channel": "test",
-  "version": "2.0.0-test.80",
-  "commit": "ac6172491c6d0a09a48dfebb486faaf1f0c43801",
-  "built": "2026-12-25 04:14 UTC",
+  "version": "2.0.0-test.83",
+  "commit": "6cc2c6c3b53a4720574c53668c52ab9651eb79e7",
+  "built": "2026-12-25 06:00 UTC",
   "boards": {
     "EVOX1E": {
       "name": "EVO X1E",
@@ -16,27 +16,27 @@
       "merged": {
         "file": "firmware.bin",
         "offset": 0,
-        "size": 1996656,
-        "sha256": "a3acf4cf5148cb817bd860e1d65f0d54d6865361d25b9d36932ef9c228c5833e"
+        "size": 1999472,
+        "sha256": "4a867ff92f3e338749244977689ec467d7c0c0fbe97dfbaf56ceace0e567cd90"
       },
       "parts": [
         {
           "file": "bootloader.bin",
           "offset": 0,
           "size": 19232,
-          "sha256": "96011ccd26afa277f465237574c9fd0ca3384d94d4992f8fdb769b1929aedd10"
+          "sha256": "5f327482ad9dcdb2b9a4b60687814af4fdc2e4dcb75bd72fa38dd3113005029b"
         },
         {
           "file": "partition-table.bin",
           "offset": 32768,
           "size": 3072,
-          "sha256": "520c18ca0bda73aed288d427d260ab051d71219f605707350e6c42401f4836fc"
+          "sha256": "2929fd95235d005ae58e3b590c66a02e0a81ea1b8d4d506104afc3f8f1a5494f"
         },
         {
           "file": "micropython.bin",
           "offset": 65536,
-          "size": 1931120,
-          "sha256": "24b37c3ce16d7010899e36a77b1733f59880cb993a69d7ddb0b77514266838c1"
+          "size": 1933936,
+          "sha256": "9a03f96f20310787128ecf083ff71413dd5b806bfda5bc8fcfe76f464ba487ca"
         }
       ]
     },
@@ -51,27 +51,27 @@
       "merged": {
         "file": "firmware.bin",
         "offset": 0,
-        "size": 2038192,
-        "sha256": "217b348961d248ef328e63694f90a41c8de355f4f90ffa0c2f96a24289b9d5bc"
+        "size": 2040992,
+        "sha256": "6154a986f7093191de5dbd6b63b1dfd887379284cb0d9aedbad63e51fde23dfc"
       },
       "parts": [
         {
           "file": "bootloader.bin",
           "offset": 0,
           "size": 19232,
-          "sha256": "501b9f98df3354523e8535d24a6aa28ec336105f0024ddce67350cb328e90757"
+          "sha256": "2c8541f255ec354446e32c2108102e1ac6eaea276db7087c0172f1ab9d8b8884"
         },
         {
           "file": "partition-table.bin",
           "offset": 32768,
           "size": 3072,
-          "sha256": "520c18ca0bda73aed288d427d260ab051d71219f605707350e6c42401f4836fc"
+          "sha256": "2929fd95235d005ae58e3b590c66a02e0a81ea1b8d4d506104afc3f8f1a5494f"
         },
         {
           "file": "micropython.bin",
           "offset": 65536,
-          "size": 1972656,
-          "sha256": "96df0639b513eb870c5198ecc6c70df4f62ed70c1cbee29734403f5caa2dc8d1"
+          "size": 1975456,
+          "sha256": "72cb62ae4c54c48c1c65f2857ff6b023a9a94e580857875b1e75b374261fba97"
         }
       ]
     },
@@ -86,27 +86,27 @@
       "merged": {
         "file": "firmware.bin",
         "offset": 0,
-        "size": 2000992,
-        "sha256": "b11ef47b60d7e2095c94566c10301a972899e64a1f5a0346c699c342d0086e64"
+        "size": 2003808,
+        "sha256": "fe4908aedc689727f1229f86c1dab11b53afb0ce83210f749072987316ad31c8"
       },
       "parts": [
         {
           "file": "bootloader.bin",
           "offset": 0,
           "size": 19232,
-          "sha256": "ba484439b58cf5da9a3c6033558053ae3af8b8050aa9f1c57162f64a234d5eb8"
+          "sha256": "149852d41d8be4fe5e0d7d6a10ccefc2db1c5980d6c99f89af459835757e5208"
         },
         {
           "file": "partition-table.bin",
           "offset": 32768,
           "size": 3072,
-          "sha256": "520c18ca0bda73aed288d427d260ab051d71219f605707350e6c42401f4836fc"
+          "sha256": "2929fd95235d005ae58e3b590c66a02e0a81ea1b8d4d506104afc3f8f1a5494f"
         },
         {
           "file": "micropython.bin",
           "offset": 65536,
-          "size": 1935456,
-          "sha256": "3b5f9a86c8684cc8c789b183ba93974051702c9b334d2680540a73d7f11e13cc"
+          "size": 1938272,
+          "sha256": "8bddb983bd83c5ce1d072f1f6a90c4c123ef48bd31ecab82f54e0ecf0587ae6c"
         }
       ]
     }
