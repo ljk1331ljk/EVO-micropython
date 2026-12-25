@@ -32,6 +32,10 @@ def stop_program():
         _evo.interrupt_program()
 
 
+def running():
+    return _running
+
+
 def take_pending():
     global pending
     name, pending = pending, None
@@ -67,6 +71,9 @@ def run(path, root):
     global _running, _interrupted
     project = path.rsplit("/", 1)[0]
     _interrupted = False
+    # The sensors are the program's now, and live readings wait for the menu.
+    if "EvoLive" in sys.modules:
+        sys.modules["EvoLive"].pause()
     try:
         if project not in sys.path:
             sys.path.insert(0, project)
@@ -108,6 +115,8 @@ def _clean_up(project, root):
 
 
 def _stop_motors():
+    if "evo._async" in sys.modules:
+        sys.modules["evo._async"].reset()
     try:
         import _evo_v4
     except ImportError:

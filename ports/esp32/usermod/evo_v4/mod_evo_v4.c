@@ -248,6 +248,20 @@ static mp_obj_t mod_feed_heading(mp_obj_t degrees) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(mod_feed_heading_obj, mod_feed_heading);
 
+// The raw encoder counts of M1..M6, or None if the controller does not answer.
+static mp_obj_t mod_counts(void) {
+    int32_t counts[6];
+    if (evo_v4_start() != NULL || !evo_v4_counts(counts)) {
+        return mp_const_none;
+    }
+    mp_obj_t items[6];
+    for (int i = 0; i < 6; ++i) {
+        items[i] = mp_obj_new_int(counts[i]);
+    }
+    return mp_obj_new_tuple(6, items);
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(mod_counts_obj, mod_counts);
+
 static mp_obj_t mod_stop_all(void) {
     evo_v4_reset();
     return mp_const_none;
@@ -330,6 +344,7 @@ static const mp_rom_map_elem_t evo_v4_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR__evo_v4) },
     { MP_ROM_QSTR(MP_QSTR_Group), MP_ROM_PTR(&group_type) },
     { MP_ROM_QSTR(MP_QSTR_feed_heading), MP_ROM_PTR(&mod_feed_heading_obj) },
+    { MP_ROM_QSTR(MP_QSTR_counts), MP_ROM_PTR(&mod_counts_obj) },
     { MP_ROM_QSTR(MP_QSTR_stop_all), MP_ROM_PTR(&mod_stop_all_obj) },
     { MP_ROM_QSTR(MP_QSTR_firmware_version), MP_ROM_PTR(&mod_firmware_version_obj) },
     { MP_ROM_QSTR(MP_QSTR_rp_info), MP_ROM_PTR(&mod_rp_info_obj) },

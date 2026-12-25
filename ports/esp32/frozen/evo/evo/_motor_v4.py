@@ -5,10 +5,12 @@ keeps running while the program does other things. Needs RP2354B firmware 1.3.
 """
 
 import math
+import time
 
 import _evo
 import _evo_v4
 
+from . import _async
 from ._common import COUNTS, acceleration as _both, clamp, motor_args
 from .parameters import Stop
 from .tools import wait as _wait
@@ -17,17 +19,34 @@ from .tools import wait as _wait
 _WHEEL = 64
 
 
-def _finish(group, wait):
-    """Waits for a move. Ctrl-C stops the motors."""
+def _finish(group, claim, wait, result=None):
+    """Waits for a move, or returns it to be awaited. Ctrl-C stops the motors."""
     if not wait:
-        return
-    try:
-        while not group.done():
-            _wait(5)
-    except BaseException:
-        group.halt(Stop.COAST)
-        raise
-    group.check()
+        return None
+    if not _async.run_task():
+        try:
+            while not group.done():
+                _wait(5)
+        except BaseException:
+            group.halt(Stop.COAST)
+            raise
+        group.check()
+        return result() if result else None
+
+    def steps():
+        # A later command for these motors ends this move without an error.
+        while claim.current():
+            if group.done():
+                group.check()
+                break
+            yield
+        return result() if result else None
+
+    def cancel():
+        if claim.current():
+            group.halt(Stop.COAST)
+
+    return _async.Awaitable(steps(), cancel)
 
 
 class EvoMotor:
@@ -61,7 +80,12 @@ class EvoMotor:
         self._accel = (2000.0, 2000.0)
         self._then = Stop.COAST  # what run(0) does
 
+    def _claim(self):
+        """A command for this motor: whatever had it before is over."""
+        return _async.Claim((self.port,))
+
     def close(self):
+        self._claim()
         self._group.halt(Stop.COAST)
         self._group.close()
 
@@ -71,6 +95,7 @@ class EvoMotor:
     def set_profile(self, offset, per_rpm, per_accel):
         """power = offset + per_rpm * rpm + per_accel * rpm/s, for unprofiled motor types."""
         angle = self.angle()
+        self._claim()
         self._profile = (offset, per_rpm, per_accel)
         self._group.halt(Stop.COAST)
         self._group.close()
@@ -112,7 +137,7 @@ class EvoMotor:
             speed = self._group.velocity()[0]
         else:
             start = self._group.position()[0]
-            _wait(window)
+            time.sleep_ms(int(window))
             speed = (self._group.position()[0] - start) * 1000 / window
         return speed / self._mm_per_deg
 
@@ -124,24 +149,29 @@ class EvoMotor:
 
     # ---- moving
 
+    def _halt(self, then):
+        self._claim()
+        self._group.halt(then)
+
     def stop(self):
-        self._group.halt(Stop.COAST)
+        self._halt(Stop.COAST)
 
     def coast(self):
         self.stop()
 
     def brake(self):
-        self._group.halt(Stop.BRAKE)
+        self._halt(Stop.BRAKE)
 
     def hold(self):
-        self._group.halt(Stop.HOLD)
+        self._halt(Stop.HOLD)
 
     def run(self, power):
         """Power mode, -4095..4095, without speed control."""
         power = clamp(int(power), -4095, 4095)
         if power == 0:
-            self._group.halt(self._then)
+            self._halt(self._then)
         else:
+            self._claim()
             self._group.power(power)
 
     def dc(self, duty):
@@ -152,6 +182,7 @@ class EvoMotor:
         """Keeps turning at this speed until the next command (Pybricks run())."""
         limits = self._limits(speed)
         most = clamp(speed, -self._max_speed, self._max_speed) * self._mm_per_deg
+        self._claim()
         self._group.drive(
             most, 0, limits[0], limits[1], limits[2], limits[0], limits[1], limits[2]
         )
@@ -159,33 +190,37 @@ class EvoMotor:
     def run_time(self, speed, time, then=Stop.HOLD, wait=True):
         """Runs for ``time`` ms. Keeps pushing if the motor is blocked."""
         s, a, d = self._limits(speed)
+        claim = self._claim()
         self._group.move_for(time / 1000, speed, s, a, d, then)
-        _finish(self._group, wait)
+        return _finish(self._group, claim, wait)
 
     def run_angle(self, speed, rotation_angle, then=Stop.HOLD, wait=True):
         if speed < 0:
             rotation_angle = -rotation_angle
         s, a, d = self._limits(speed)
+        claim = self._claim()
         self._group.move(rotation_angle * self._mm_per_deg, 0, s, a, d, then)
-        _finish(self._group, wait)
+        return _finish(self._group, claim, wait)
 
     def run_target(self, speed, target_angle, then=Stop.HOLD, wait=True):
         s, a, d = self._limits(speed)
+        claim = self._claim()
         self._group.move_to((target_angle - self._offset) * self._mm_per_deg, s, a, d, then)
-        _finish(self._group, wait)
+        return _finish(self._group, claim, wait)
 
     def run_until_stalled(self, speed, then=Stop.COAST, duty_limit=100):
         """Runs until blocked and returns the angle there."""
         limits = self._limits(speed)
         most = clamp(speed, -self._max_speed, self._max_speed) * self._mm_per_deg
+        claim = self._claim()
         self._group.drive_until_stalled(
             most, limits[0], limits[1], limits[2], then, int(clamp(duty_limit, 0, 100) * 40)
         )
-        _finish(self._group, True)
-        return self.angle()
+        return _finish(self._group, claim, True, self.angle)
 
     def track_target(self, target_angle):
         """Follows an angle that you keep changing, without smooth acceleration."""
+        self._claim()
         self._group.track(
             (target_angle - self._offset) * self._mm_per_deg, self._max_speed * self._mm_per_deg
         )
@@ -197,17 +232,19 @@ class EvoMotor:
 
     def runSpeed(self, speed):
         if speed == 0:
-            self._group.halt(self._then)
+            self._halt(self._then)
         else:
             self.run_speed(speed)
 
     def runTime(self, speed, seconds):
         if speed and seconds > 0:
-            self.run_time(speed, int(seconds * 1000), self._then)
+            return self.run_time(speed, int(seconds * 1000), self._then)
+        return _async.done()
 
     def runAngle(self, speed, angle):
         if speed and angle:
-            self.run_angle(abs(speed), angle, self._then)
+            return self.run_angle(abs(speed), angle, self._then)
+        return _async.done()
 
     def setStopBehaviour(self, behaviour):
         if behaviour not in (Stop.COAST, Stop.BRAKE, Stop.HOLD):
@@ -292,6 +329,9 @@ class EvoMotorPair:
         if self._turn_speed is None:
             self.settings(self._speed, self._accel)
 
+    def _claim(self):
+        return _async.Claim((self.left_motor.port, self.right_motor.port))
+
     def _ready(self):
         if self._group is None:
             raise RuntimeError("set the wheel diameter and axle track first: set_robot()")
@@ -349,11 +389,12 @@ class EvoMotorPair:
                 )
                 for i in range(3)
             ]
+        claim = self._claim()
         group.move(c, h, limits[0], limits[1], limits[2], then)
-        _finish(group, wait)
+        return _finish(group, claim, wait)
 
     def straight(self, distance, then=Stop.HOLD, wait=True):
-        self._path(distance, 0, then, wait)
+        return self._path(distance, 0, then, wait)
 
     def turn(self, angle, then=Stop.HOLD, wait=True, absolute=False):
         """Turns in place by an angle, or to a heading if ``absolute``."""
@@ -361,8 +402,9 @@ class EvoMotorPair:
             return self._path(0, math.radians(angle) * self._track / 2, then, wait)
         group = self._ready()
         s, a, d = self._turn_limits()
+        claim = self._claim()
         group.turn_to((angle - self._angle) * self._mm_per_deg, s, a, d, then)
-        _finish(group, wait)
+        return _finish(group, claim, wait)
 
     def arc(self, radius, angle=None, distance=None, then=Stop.HOLD, wait=True):
         """Drives along a circle, to the right for a positive radius."""
@@ -373,21 +415,23 @@ class EvoMotorPair:
         if angle is None:
             angle = math.degrees(distance / abs(radius))
         side = -angle if radius < 0 else angle
-        self._path(
+        return self._path(
             math.radians(abs(radius) * angle), math.radians(side) * self._track / 2, then, wait
         )
 
     def arc_distance(self, radius, distance, then=Stop.HOLD, wait=True):
-        self.arc(radius, distance=distance, then=then, wait=wait)
+        return self.arc(radius, distance=distance, then=then, wait=wait)
 
     def drive(self, speed, turn_rate):
         """Keeps driving until the next command. mm/s and deg/s."""
         group = self._ready()
         s, t = self._straight_limits(), self._turn_limits()
+        self._claim()
         group.drive(speed, turn_rate * self._mm_per_deg, s[0], s[1], s[2], t[0], t[1], t[2])
 
     def stop(self, then=Stop.COAST):
         """These also work without set_robot()."""
+        self._claim()
         if self._group is None:
             self.left_motor._group.halt(then)
             self.right_motor._group.halt(then)
@@ -446,6 +490,7 @@ class EvoMotorPair:
         """use_gyro(imu) sets the gyro and turns it on; use_gyro(False) and (True) switch it.
         Stops the robot. Keep it still, with the gyro flat and its top up."""
         group = self._ready()
+        self._claim()
         if gyro is False:
             group.use_gyro(False)
             self._stop_gyro_timer()
@@ -523,9 +568,10 @@ class EvoMotorPair:
             stopBehavior = self._then
         group, k, left, right = self._pace(left_speed, right_speed)
         moving = (left != 0) + (right != 0)
+        claim = self._claim()
         if not moving or not degrees:
             group.halt(stopBehavior)
-            return
+            return _async.done()
         scale = abs(degrees) * moving / (abs(left) + abs(right)) * k
         c, h = (left + right) / 2 * scale, (left - right) / 2 * scale
         # The group paces the longer of c and h. The faster wheel runs at its own speed.
@@ -541,7 +587,7 @@ class EvoMotorPair:
             accel[1] * gear * rate,
             stopBehavior,
         )
-        _finish(group, True)
+        return _finish(group, claim, True)
 
     runDegrees = moveDegrees
 
@@ -559,10 +605,7 @@ class EvoMotorPair:
         def drive(c, h, accel_c, accel_h):
             group.drive(c, h, abs(c), accel, accel_c, abs(h), accel, accel_h)
 
-        try:
-            if c or h:
-                drive(c, h, accel, accel)
-            _wait(time_ms - slowdown_ms)
+        def slow_down():
             if slowdown_ms and (c or h):
                 seconds = slowdown_ms / 1000
                 group.drive(
@@ -575,8 +618,44 @@ class EvoMotorPair:
                     accel,
                     abs(h) / seconds or accel,
                 )
-            _wait(slowdown_ms)
-        except BaseException:
-            group.halt(Stop.COAST)
-            raise
-        group.halt(stopBehavior)
+
+        claim = self._claim()
+        if not _async.run_task():
+            try:
+                if c or h:
+                    drive(c, h, accel, accel)
+                _wait(time_ms - slowdown_ms)
+                slow_down()
+                _wait(slowdown_ms)
+            except BaseException:
+                group.halt(Stop.COAST)
+                raise
+            group.halt(stopBehavior)
+            return None
+
+        if c or h:
+            drive(c, h, accel, accel)
+        over = []
+
+        def slow():
+            if claim.current():
+                slow_down()
+
+        def end():
+            if claim.current():
+                group.halt(stopBehavior)
+            over.append(True)
+
+        # On timers, so that it ends even if nothing awaits it.
+        _async.later(time_ms - slowdown_ms, slow)
+        _async.later(time_ms, end)
+
+        def steps():
+            while claim.current() and not over:
+                yield
+
+        def cancel():
+            if claim.current():
+                group.halt(Stop.COAST)
+
+        return _async.Awaitable(steps(), cancel)

@@ -18,8 +18,7 @@ copy starts. This has not been tried with power cuts on a real board.
 
 import json
 import os
-
-from .tools import wait
+from time import sleep_ms as wait  # these steps must not be interleaved
 
 try:
     import _evo_v4

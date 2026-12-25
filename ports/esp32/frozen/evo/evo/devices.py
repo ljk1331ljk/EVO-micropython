@@ -1,5 +1,6 @@
 """Sensors and servos with Pybricks-style names."""
 
+from ._async import reading
 from .parameters import Color
 
 
@@ -39,16 +40,24 @@ class ColorSensor:
             Color.NONE,
         )
 
+    # As in Pybricks, the readings are awaited inside run_task().
+
     def hsv(self):
+        return reading(self._hsv)
+
+    def _hsv(self):
         h, s, v = self._sensor.getHSV()
         return Color(int(h), int(s * 100), int(v * 100))
 
     def rgb(self):
-        return self._sensor.getRGB()
+        return reading(self._sensor.getRGB)
 
     def color(self):
         """The detectable color closest to what the sensor sees."""
-        seen = self.hsv()
+        return reading(self._color)
+
+    def _color(self):
+        seen = self._hsv()
         r1, g1, b1 = seen.rgb()
 
         def distance(color):
@@ -64,8 +73,13 @@ class ColorSensor:
 
     def light(self):
         """Brightness of the surface, 0..255."""
-        r, g, b = self.rgb()
-        return (r + g + b) // 3
+        return reading(self._light)
+
+    def _light(self):
+        # The clear channel. rgb() is divided by it, so only tells the color.
+        cycles = round(self._sensor.getIntegrationTime() / 2.4)
+        full = min(65535, 1024 * cycles)
+        return min(255, self._sensor.getRawClear() * 255 // full)
 
     def reflection_range(self, black, white):
         """The light() readings that reflection() reports as 0 and 100."""
@@ -74,7 +88,10 @@ class ColorSensor:
         self._black, self._white = black, white
 
     def reflection(self):
-        value = (self.light() - self._black) * 100 // (self._white - self._black)
+        return reading(self._reflection)
+
+    def _reflection(self):
+        value = (self._light() - self._black) * 100 // (self._white - self._black)
         return max(0, min(100, value))
 
     def __getattr__(self, name):
@@ -91,7 +108,7 @@ class UltrasonicSensor:
 
     def distance(self):
         """mm."""
-        return self._sensor.getDistance()
+        return reading(self._sensor.getDistance)
 
     def __getattr__(self, name):
         return getattr(self._sensor, name)
@@ -106,10 +123,10 @@ class LineSensor:
         self._sensor = EvoLineLeader(port, *args, **kwargs)
 
     def read(self, index):
-        return self._sensor.readPosition(index)
+        return reading(lambda: self._sensor.readPosition(index))
 
     def read_all(self):
-        return self._sensor.readAll()
+        return reading(self._sensor.readAll)
 
 
 class IMU:
@@ -118,9 +135,13 @@ class IMU:
 
     def __init__(self, port):
         from EvoIMU import EvoIMU
+        from I2CDevice import I2CA
 
         self.device = None
-        for address in (0x28, 0x29):
+        # The address that answers first, or waiting for the other one is wasted.
+        I2CA.switch_channel(port)
+        found = I2CA.i2c.scan()
+        for address in sorted((0x28, 0x29), key=lambda a: a not in found):
             try:
                 self.device = EvoIMU(port, address=address)
                 break

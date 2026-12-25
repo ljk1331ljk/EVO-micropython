@@ -95,6 +95,15 @@ def wait_button_release(btn):
             time.sleep(0.05)
 
 
+def let_go(btn):
+    """Lets the press that starts a program end before the program can read it.
+    Only for a second: a stuck button must not stop the menu."""
+    start = time.ticks_ms()
+    while btn.value() == 0 and time.ticks_diff(time.ticks_ms(), start) < 1000:
+        time.sleep_ms(10)
+    time.sleep_ms(20)  # the contacts bounce
+
+
 def is_dir(path):
     try:
         return os.stat(path)[0] & 0x4000
@@ -257,7 +266,6 @@ def run_project(project_name):
     main_file = join_path(project_path, "main.py")
 
     display_running(project_name)
-    time.sleep(0.5)
 
     if STAYS_CONNECTED:
         seen = EvoPrograms.downloads
@@ -270,8 +278,6 @@ def run_project(project_name):
             return False
 
     try:
-        import sys
-
         if project_path not in sys.path:
             sys.path.insert(0, project_path)
 
@@ -324,10 +330,21 @@ def note_held_buttons():
             button_pressed(btn)
 
 
+def live_tick():
+    """Sends live readings to a computer that asked for them."""
+    if STAYS_CONNECTED and "EvoLive" in sys.modules:
+        try:
+            sys.modules["EvoLive"].tick()
+        except Exception as e:
+            sys.print_exception(e)
+            sys.modules["EvoLive"].stop()
+
+
 def wait_for_select(seen):
     """Waits for the centre button, or for a download newer than ``seen``."""
     note_held_buttons()
     while not button_pressed(select_btn) and EvoPrograms.downloads == seen:
+        live_tick()
         time.sleep(0.05)
     wait_button_release(select_btn)
 
@@ -394,6 +411,8 @@ def main():
                 item = items[selected]
 
                 if item != BLE_SETTING_ITEM:
+                    if STAYS_CONNECTED:
+                        let_go(select_btn)
                     if run_project(item):
                         display_end_program(item)
                         wait_for_select(seen)
@@ -405,6 +424,7 @@ def main():
                     selected = len(items) - 1
                 display_menu(items, selected)
 
+            live_tick()
             time.sleep(0.05)
         except KeyboardInterrupt:
             # A download can arrive just as a program ends.
@@ -437,3 +457,6 @@ except KeyboardInterrupt:
 finally:
     # Back at the prompt, a download has to restart the board again.
     EvoPrograms.menu_active = False
+    # Let go of any servo the computer was holding.
+    if "EvoLive" in sys.modules:
+        sys.modules["EvoLive"].pause()
