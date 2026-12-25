@@ -252,15 +252,7 @@ def display_end_program(project_name):
     show_line(get_header(), 0, True, False)
     show_line(project_name, 2, False, False)
     show_line("Program ended", 3, False, False)
-    show_line("Press select to exit", 4, False, False)
-    # How long the start took, in ms since the button, to track down a slow one.
-    times = dict(EvoPrograms.marks)
-    if times:
-        wait, go = times["wait"], times.get("released", "-")
-        show_line("wait {} go {}".format(wait, go), 5, False, False)
-        run, beep = times.get("compiled", "-"), times.get("beep", "-")
-        show_line("run {} beep {}".format(run, beep), 6, False, False)
-    show_line("", 7, False, True)
+    show_line("Press select to exit", 4, False, True)
 
 
 def display_error(error):
@@ -276,7 +268,6 @@ def run_project(project_name):
     display_running(project_name)
 
     if STAYS_CONNECTED:
-        EvoPrograms.mark("screen")
         seen = EvoPrograms.downloads
         try:
             return EvoPrograms.run(main_file, PROJECT_ROOT)
@@ -381,18 +372,13 @@ def main():
         if name:
             EvoPrograms.downloaded(name)
 
-    polled = time.ticks_ms()
     while True:
         try:
-            # How long a press can have waited for this look at the buttons.
-            gap, polled = time.ticks_diff(time.ticks_ms(), polled), time.ticks_ms()
-
             if EvoPrograms.downloads != seen:
                 # Run the new download, and leave it selected afterwards.
                 seen = EvoPrograms.downloads
                 items = get_menu_items()
                 name = EvoPrograms.take_pending()
-                EvoPrograms.marks.clear()  # no button was pressed
                 selected = items.index(name) if name in items else 0
                 display_menu(items, selected)
                 if name in items:
@@ -426,9 +412,7 @@ def main():
 
                 if item != BLE_SETTING_ITEM:
                     if STAYS_CONNECTED:
-                        EvoPrograms.start_timing(gap)
                         let_go(select_btn)
-                        EvoPrograms.mark("released")
                     if run_project(item):
                         display_end_program(item)
                         wait_for_select(seen)

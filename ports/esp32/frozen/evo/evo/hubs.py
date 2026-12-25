@@ -1,7 +1,5 @@
 """The controller board: light, speaker, buttons, battery and screen."""
 
-import sys
-
 import time
 
 from machine import Pin, PWM
