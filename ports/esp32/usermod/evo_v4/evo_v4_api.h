@@ -31,6 +31,8 @@ bool evo_v4_rp_update_begin(uint32_t size, uint32_t crc);
 bool evo_v4_rp_update_page(uint32_t offset, const uint8_t *data);
 bool evo_v4_rp_update_commit(void);
 bool evo_v4_rp_update_abort(void);
+// The raw encoder counts of M1..M6, without taking any motor.
+bool evo_v4_counts(int32_t counts[6]);
 // Stops all motors and frees all groups.
 void evo_v4_reset(void);
 
