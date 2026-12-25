@@ -1,2 +1,5 @@
 CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
 CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
+
+# nvs as in the Arduino builds, see the file.
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions-evo-4MiB.csv"

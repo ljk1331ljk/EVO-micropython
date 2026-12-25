@@ -654,6 +654,21 @@ def _motor_controller_version():
         return None
 
 
+def _board_identity():
+    """The identity saved in NVS, as the fields of HELLO_ACK and INFO_RESULT."""
+    try:
+        from evo import board
+
+        saved = board.info() or {}
+    except Exception:
+        saved = {}
+    return {
+        "board_model": saved.get("model"),
+        "board_revision": saved.get("revision"),
+        "board_source": saved.get("source"),
+    }
+
+
 def _menu_board():
     try:
         import pins
@@ -1442,7 +1457,8 @@ class EvoDownloadManager:
 
         if op == "HELLO":
             multi = _program_capabilities()
-            self._notify_json(
+            reply = _board_identity()
+            reply.update(
                 {
                     "op": "HELLO_ACK",
                     "ver": 5,
@@ -1467,11 +1483,13 @@ class EvoDownloadManager:
                     "live_servo": _menu_board(),
                 }
             )
+            self._notify_json(reply)
             return
 
         if op == "INFO":
             multi = _program_capabilities()
-            self._notify_json(
+            reply = _board_identity()
+            reply.update(
                 {
                     "op": "INFO_RESULT",
                     "firmware_version": _firmware_version(),
@@ -1497,6 +1515,7 @@ class EvoDownloadManager:
                     "supports": self._supports,
                 }
             )
+            self._notify_json(reply)
             return
 
         if op == "LIST":

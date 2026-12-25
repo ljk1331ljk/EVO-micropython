@@ -1,0 +1,14 @@
+# Partition table of the Evo boards: partitions-4MiBplus.csv with a smaller nvs.
+# nvs is at the same offset and of the same size as in the Arduino and PlatformIO
+# builds (0x9000, 0x5000), so that what is saved there, the board identity
+# included, is still there after changing between C++ and MicroPython. An Arduino
+# upload writes 0xE000, which must therefore stay outside nvs.
+# evo_name is where a flashing tool puts a board name (EVO_BOARD_ID.md). It is
+# past the end of firmware.bin and ends where the filesystem has always started.
+# The remaining flash is for the user filesystem(s).
+
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     0x9000,  0x5000,
+phy_init, data, phy,     0xf000,  0x1000,
+factory,  app,  factory, 0x10000, 0x1EF000,
+evo_name, data, 0x40,    0x1FF000, 0x1000,
