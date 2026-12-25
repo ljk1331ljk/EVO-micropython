@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
   "channel": "test",
-  "version": "2.0.0-test.75",
-  "commit": "50037398f44c0e6c811a3c579cff18394ba28106",
-  "built": "2026-12-24 10:10 UTC",
+  "version": "2.0.0-test.80",
+  "commit": "ac6172491c6d0a09a48dfebb486faaf1f0c43801",
+  "built": "2026-12-25 04:14 UTC",
   "boards": {
     "EVOX1E": {
       "name": "EVO X1E",
@@ -16,15 +16,15 @@
       "merged": {
         "file": "firmware.bin",
         "offset": 0,
-        "size": 1993088,
-        "sha256": "fa8db0d4060bf7d5d9012f9532a77b5dbda99a7b36a2da69337134401d6c583a"
+        "size": 1996656,
+        "sha256": "a3acf4cf5148cb817bd860e1d65f0d54d6865361d25b9d36932ef9c228c5833e"
       },
       "parts": [
         {
           "file": "bootloader.bin",
           "offset": 0,
           "size": 19232,
-          "sha256": "ee8fc11dc429694f5bf8b3aa804f3921abac6b9bcd4fc7bd81215ca1188e81d0"
+          "sha256": "96011ccd26afa277f465237574c9fd0ca3384d94d4992f8fdb769b1929aedd10"
         },
         {
           "file": "partition-table.bin",
@@ -35,8 +35,8 @@
         {
           "file": "micropython.bin",
           "offset": 65536,
-          "size": 1927552,
-          "sha256": "42c53b849ef86d0bcce4d5702ebce70b10f11f8cab09e502ffbd915c818c752a"
+          "size": 1931120,
+          "sha256": "24b37c3ce16d7010899e36a77b1733f59880cb993a69d7ddb0b77514266838c1"
         }
       ]
     },
@@ -51,15 +51,15 @@
       "merged": {
         "file": "firmware.bin",
         "offset": 0,
-        "size": 2034912,
-        "sha256": "2a5d0a791002ab289edd559f7f5cbc856983c19d800b659dd9cd89d3025e780d"
+        "size": 2038192,
+        "sha256": "217b348961d248ef328e63694f90a41c8de355f4f90ffa0c2f96a24289b9d5bc"
       },
       "parts": [
         {
           "file": "bootloader.bin",
           "offset": 0,
           "size": 19232,
-          "sha256": "0b86fe9d9c958b46ef8e4cd7550d5840b8447ab491346935d4f7a7dfa3b6efda"
+          "sha256": "501b9f98df3354523e8535d24a6aa28ec336105f0024ddce67350cb328e90757"
         },
         {
           "file": "partition-table.bin",
@@ -70,8 +70,8 @@
         {
           "file": "micropython.bin",
           "offset": 65536,
-          "size": 1969376,
-          "sha256": "3093d799ee690070bb961b11b1062e25930a7c5f78aea0fd94e868638302d528"
+          "size": 1972656,
+          "sha256": "96df0639b513eb870c5198ecc6c70df4f62ed70c1cbee29734403f5caa2dc8d1"
         }
       ]
     },
@@ -86,15 +86,15 @@
       "merged": {
         "file": "firmware.bin",
         "offset": 0,
-        "size": 1997712,
-        "sha256": "a814e0341f61fe02ef6b44031b4ec5442a3012a6f82c3916e20b3229ac557ba6"
+        "size": 2000992,
+        "sha256": "b11ef47b60d7e2095c94566c10301a972899e64a1f5a0346c699c342d0086e64"
       },
       "parts": [
         {
           "file": "bootloader.bin",
           "offset": 0,
           "size": 19232,
-          "sha256": "ac0277273165725d5058ab558c37556323bed9d43716e6feca937dd5ecddc9e7"
+          "sha256": "ba484439b58cf5da9a3c6033558053ae3af8b8050aa9f1c57162f64a234d5eb8"
         },
         {
           "file": "partition-table.bin",
@@ -105,8 +105,8 @@
         {
           "file": "micropython.bin",
           "offset": 65536,
-          "size": 1932176,
-          "sha256": "5e8734ec6a4c705d3d2d212259593421389f9b30cef5f09d580446334c8c5dbd"
+          "size": 1935456,
+          "sha256": "3b5f9a86c8684cc8c789b183ba93974051702c9b334d2680540a73d7f11e13cc"
         }
       ]
     }
