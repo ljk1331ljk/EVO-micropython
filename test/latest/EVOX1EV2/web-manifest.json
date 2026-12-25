@@ -1,6 +1,6 @@
 {
   "name": "EVO MicroPython TEST EvoX1EV2",
-  "version": "2.0.0-test.83",
+  "version": "2.0.0-test.85",
   "new_install_prompt_erase": true,
   "builds": [
     {
