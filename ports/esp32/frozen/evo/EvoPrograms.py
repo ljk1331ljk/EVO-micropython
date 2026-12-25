@@ -138,6 +138,8 @@ def _clean_up(project, root):
 
 
 def _stop_motors():
+    if "evo._async" in sys.modules:
+        sys.modules["evo._async"].reset()
     try:
         import _evo_v4
     except ImportError:

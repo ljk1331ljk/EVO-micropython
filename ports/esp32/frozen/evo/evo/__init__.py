@@ -11,6 +11,7 @@ Pybricks differences: EvoMotorPair is its DriveBase, run() is power mode
 import _evo
 from _evo import *
 
+from ._async import maybe_async, multitask, run_task
 from .devices import IMU, ColorSensor, LineSensor, Servo, UltrasonicSensor
 from .hubs import EvoHub, getRGBCount, setRGB
 from .parameters import Axis, Button, Color, Direction, Port, Stop
@@ -71,4 +72,7 @@ __all__ = tuple(name for name in dir(_evo) if not name.startswith("_")) + (
     "Stop",
     "StopWatch",
     "wait",
+    "multitask",
+    "run_task",
+    "maybe_async",
 )
