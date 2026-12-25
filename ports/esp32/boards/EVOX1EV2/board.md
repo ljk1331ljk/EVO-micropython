@@ -36,8 +36,8 @@ up, a running program is stopped (`KeyboardInterrupt`), the motors are stopped
 and the new program starts by itself, as soon as its `main.py` has arrived. When
 it ends, the menu has it selected. A sender can put `"run": false` in `PUT_END`
 to only save it. Timers or pins that a program set up
-itself can linger until the reset button is pressed, and a program that uses a
-Bluetooth gamepad cannot receive downloads while it runs.
+itself can linger until the reset button is pressed. A program that uses a
+Bluetooth gamepad still takes downloads and stops.
 
 ## Downloads over USB
 
@@ -52,7 +52,7 @@ characteristic. `<length>` is at most 600. A reply is one line, `1E 45 56`
 followed by the JSON and a newline, mixed with what programs print. `HELLO`
 reports the `data_payload_size` for USB (512, not counting the 8-byte header).
 Send the next data frames only after the `PUT_ACK`, every `ack_every` frames.
-`{"op": "STOP_PROGRAM"}` stops the running program and leaves the menu up.
+`{"op": "STOP_PROGRAM"}` stops the running program, as described below.
 Frames are dropped unless the menu has started.
 
 `HELLO_ACK` and `INFO_RESULT`, over USB or Bluetooth, carry `firmware_version`
@@ -64,6 +64,35 @@ program, `firmware.version()` gives the same.
 Ctrl-C still stops the menu, for the REPL and tools such as mpremote. The menu
 comes back when they close the port, or restart the board from the friendly
 REPL (Ctrl-B, Ctrl-D), or when reset is pressed.
+
+## Stopping a program, and knowing what runs
+
+The same messages over Bluetooth and USB:
+
+- `{"op": "STOP_PROGRAM"}`. While a program runs the board answers
+  `PROGRAM_STOPPING`, and `PROGRAM_STOPPED` once it has ended. With nothing
+  running it answers `{"op": "PROGRAM_STOPPED", "was_running": false}` at once.
+  The motors stop, servos are let go, the menu returns and the connection stays.
+- The program gets a `KeyboardInterrupt`. One that catches it (a bare
+  `except:`) is interrupted again, and after 2.4 s the board restarts, which
+  drops the connection: `PROGRAM_STOPPED` then has `"restarting": true`.
+- `{"op": "PROGRAM_STARTED", "program": "name"}` and
+  `{"op": "PROGRAM_ENDED", "program": "name", "reason": ...}` are sent for every
+  program, with `reason` `finished`, `stopped` or `error` (with `"error"`).
+- `HELLO_ACK` has `"program_events": true` and `"running_program"` (a name or
+  null).
+
+The X1E and X1P answer `ERROR` with code `STOP_UNSUPPORTED`.
+
+## print() over Bluetooth
+
+While a computer is connected over Bluetooth, everything printed, tracebacks
+included, is also sent to it as
+`{"op": "CONSOLE", "stream": "stdout", "text": ...}`. USB output is unchanged.
+This is on all Evo boards. Printing never waits for Bluetooth: the board sends
+one message every 30 ms from a 2 KB buffer, about 6 KB/s. A program that prints
+faster loses the oldest text, and the next message says so in its `text` and has
+`"dropped"` (bytes). `HELLO_ACK` has `"print_output": true`.
 
 ## NeoPixels
 

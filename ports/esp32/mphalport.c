@@ -148,7 +148,15 @@ int mp_hal_stdin_rx_chr(void) {
     }
 }
 
+#if MICROPY_HW_EVO_BLE_PRINT
+// In usermod/evo_ble_print.c: keeps a copy for Bluetooth.
+void evo_ble_print_push(const char *str, size_t len);
+#endif
+
 mp_uint_t mp_hal_stdout_tx_strn(const char *str, size_t len) {
+    #if MICROPY_HW_EVO_BLE_PRINT
+    evo_ble_print_push(str, len);
+    #endif
     // Only release the GIL if many characters are being sent
     mp_uint_t ret = len;
     bool did_write = false;

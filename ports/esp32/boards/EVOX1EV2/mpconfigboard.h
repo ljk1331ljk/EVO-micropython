@@ -20,6 +20,8 @@
 #define EVO_PROGRAM_MENU (1)
 // Downloads over USB leave the program menu running.
 #define MICROPY_HW_EVO_USB_LINK (1)
+// What is printed also goes to a computer connected over Bluetooth.
+#define MICROPY_HW_EVO_BLE_PRINT (1)
 #define EVO_DEFAULT_BLE_DOWNLOAD_ENABLED (false)
 #define EVO_DEFAULT_BLE_DOWNLOAD_ON_BOOT (false)
 
