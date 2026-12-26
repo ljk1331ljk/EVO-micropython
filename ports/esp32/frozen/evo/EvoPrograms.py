@@ -3,6 +3,7 @@ program can be run without restarting the board."""
 
 import os
 import sys
+import time
 
 _RUN_NEXT = "/.evo_run_next"
 
@@ -21,6 +22,43 @@ _stopping = False  # it has been told to stop
 _stop_asked = False  # and a computer waits to hear that it has
 _watchdog = None
 _tries = 0
+
+# What a computer's on-screen controller sends to the running program, kept
+# until EvoVirtualController reads it.
+INPUT_SIZE = 512  # bytes of messages that can wait
+input_ms = None  # when the last one arrived
+_inputs = []  # whole messages, oldest first
+_dropped = {}  # name -> its last line among the messages that did not fit
+
+
+def push_input(data):
+    global input_ms
+    input_ms = time.ticks_ms()
+    _inputs.append(data)
+    while sum(map(len, _inputs)) > INPUT_SIZE:
+        # The oldest goes, but the last value of each name is kept, so that a
+        # button released long ago does not stay down.
+        for line in _inputs.pop(0).split(b"\n"):
+            if b"=" in line:
+                _dropped[line.split(b"=")[0].strip()] = line
+
+
+def take_input(limit=300):
+    """The oldest waiting messages, at least one and about ``limit`` bytes."""
+    global _dropped
+    data = b""
+    if _dropped:
+        data, _dropped = b"\n".join(_dropped.values()) + b"\n", {}
+    while _inputs and (not data or len(data) + len(_inputs[0]) <= limit):
+        data += _inputs.pop(0) + b"\n"
+    return data
+
+
+def clear_input():
+    global input_ms
+    input_ms = None
+    _inputs.clear()
+    _dropped.clear()
 
 
 def downloaded(name):
@@ -177,6 +215,7 @@ def run(path, root):
             if pending is not None:
                 return False  # a newer download arrived just before the start
             started = True
+            clear_input()
             _tell({"op": "PROGRAM_STARTED", "program": _name})
             exec(code, {"__name__": "__main__", "__file__": path})
         finally:
@@ -196,6 +235,7 @@ def run(path, root):
         stopped, asked = _stopping, _stop_asked
         _stopping = _stop_asked = False
         _unwatch()
+        clear_input()
         _clean_up(project, root, stopped)
         if started:
             ended = {"op": "PROGRAM_ENDED", "program": _name, "reason": reason}

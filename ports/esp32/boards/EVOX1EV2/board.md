@@ -94,6 +94,40 @@ one message every 30 ms from a 2 KB buffer, about 6 KB/s. A program that prints
 faster loses the oldest text, and the next message has `"dropped"`, the number
 of bytes skipped before its `text`. `HELLO_ACK` has `"print_output": true`.
 
+## Virtual Controller
+
+A program reads EvoStudio's on-screen controller with `EvoVirtualController`:
+
+```python
+from evo import *
+from EvoVirtualController import *
+
+pad = EvoVirtualController()
+while True:
+    pad.update()
+    if pad.pressed("btn_a"):
+        pad.show("status", "A")
+    wait(20)
+```
+
+`down`, `pressed`, `released`, `value`, `x`, `y` and `connected` take the
+control's name. `show(name, text)` prints `@ctl:name=text`.
+
+The computer sends, over Bluetooth or USB:
+
+    {"op": "INPUT", "text": "btn_a=1\nstick=-40,85\n"}
+
+`text` holds `name=value` lines, the value a number or `x,y`, at most 300 bytes
+(`ERROR` `INPUT_TOO_LONG` otherwise). There is no reply. 512 bytes can wait for
+the program; after that the oldest messages are merged down to the last value of
+each name. What waits is dropped when a program starts or ends. Sending
+`ping=1` every second keeps `connected()` true. `HELLO_ACK` has
+`"program_input": true`. A control write over Bluetooth may be as long as the
+MTU allows.
+
+Without the menu, such as under the raw REPL, the same lines are read from the
+serial port as they are, not as JSON.
+
 ## NeoPixels
 
 Four pixels on GPIO3: 1 bottom left, 2 top left, 3 top right, 4 bottom right.
