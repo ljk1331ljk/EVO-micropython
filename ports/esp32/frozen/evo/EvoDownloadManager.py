@@ -29,6 +29,7 @@ PREFERRED_MTU = 247
 
 # Bytes of a data frame over USB, header included.
 USB_PAYLOAD = 520
+INPUT_MAX = 300  # bytes of text in one INPUT message
 
 # Bytes per write or notification until an MTU exchange raises it (MTU 23 - 3).
 DEFAULT_ATT_PAYLOAD = 20
@@ -887,6 +888,7 @@ class EvoDownloadManager:
             "QUEUE_LIMIT",
             "CONSOLE_OUTPUT",
             "STOP_PROGRAM",
+            "INPUT",
         ]
         if _menu_board():
             # Live readings, which need the menu to drive them.
@@ -986,6 +988,7 @@ class EvoDownloadManager:
         # A characteristic holds only 20 bytes unless its buffer is enlarged,
         # and longer writes are cut off.
         self._ble.gatts_set_buffer(self._h_data, PREFERRED_MTU - 3)
+        self._ble.gatts_set_buffer(self._h_control, PREFERRED_MTU - 3)
 
     # -------------------------------------------------------------------------
     # BLE advertise
@@ -1373,6 +1376,15 @@ class EvoDownloadManager:
                 self._notify_json({"op": "PROGRAM_STOPPED", "was_running": False})
             return
 
+        if str(cmd.get("op", "")).strip().upper() == "INPUT":
+            # For the running program. No reply: it comes many times a second.
+            data = str(cmd.get("text", "")).encode()
+            if len(data) > INPUT_MAX:
+                self._error("INPUT_TOO_LONG", "at most %d bytes" % INPUT_MAX)
+            elif data:
+                EvoPrograms.push_input(data)
+            return
+
         self._handle_cmd(cmd)
 
     # -------------------------------------------------------------------------
@@ -1556,6 +1568,7 @@ class EvoDownloadManager:
                     "live_servo": _menu_board(),
                     "program_events": _menu_board(),
                     "print_output": getattr(_evo, "ble_print", None) is not None,
+                    "program_input": True,
                     "running_program": EvoPrograms.running_program(),
                 }
             )
