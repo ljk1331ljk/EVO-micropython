@@ -96,7 +96,8 @@ of bytes skipped before its `text`. `HELLO_ACK` has `"print_output": true`.
 
 ## Virtual Controller
 
-A program reads EvoStudio's on-screen controller with `EvoVirtualController`:
+A program reads EvoStudio's on-screen controller with `EvoVirtualController`, a
+library in `ports/esp32/libraries` that is uploaded beside the program:
 
 ```python
 from evo import *

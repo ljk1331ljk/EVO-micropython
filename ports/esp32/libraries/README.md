@@ -2,12 +2,14 @@
 
 Python files that a program imports only when it needs them. They are not part of
 the firmware, so they change without a new firmware release. They need EVO
-MicroPython 2.0.0 or newer.
+MicroPython 2.0.0 or newer. `EvoVirtualController` also needs firmware whose
+`HELLO_ACK` has `"program_input": true`.
 
 | File | Gives | Example |
 | --- | --- | --- |
 | `evo_mecanum.py` | `EvoMecanum`, four-wheel mecanum drive | `examples/mecanum_test.py` |
 | `evo_line.py` | `EvoLineTrace`, line tracing with two colour sensors | `examples/line_test.py` |
+| `EvoVirtualController.py` | `EvoVirtualController`, EvoStudio's on-screen controller, on any Evo board | see `boards/EVOX1EV2/board.md` |
 
 Upload the library to the board beside the program that uses it, and import it
 **after** `from evo import *`:

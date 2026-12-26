@@ -11,12 +11,18 @@
         wait(20)
 
 The computer sends "name=value" lines, where the value is a number or "x,y".
+This file is not part of the firmware: upload it beside the program. Through the
+program menu the values need firmware with the INPUT message; on older firmware
+the import works and no values arrive.
 """
 
 import sys
 import time
 
-import EvoPrograms
+try:
+    import EvoPrograms
+except ImportError:  # firmware without the program menu
+    EvoPrograms = None
 
 __all__ = ["EvoVirtualController"]
 
@@ -39,7 +45,8 @@ class EvoVirtualController:
 
     def update(self):
         """Takes in what has arrived. Never waits."""
-        data = EvoPrograms.take_input(_READ_MAX)
+        take = getattr(EvoPrograms, "take_input", None)
+        data = take and take(_READ_MAX)
         if data:
             for line in data.split(b"\n"):
                 self._apply(line)
@@ -79,7 +86,7 @@ class EvoVirtualController:
     def connected(self):
         """True if the computer has sent something in the last 2 seconds."""
         now = time.ticks_ms()
-        for when in (EvoPrograms.input_ms, self._stdin_ms):
+        for when in (getattr(EvoPrograms, "input_ms", None), self._stdin_ms):
             if when is not None and time.ticks_diff(now, when) < _QUIET_MS:
                 return True
         return False
