@@ -221,8 +221,6 @@ def menu_item_text(item):
 
 def display_menu(items, selected):
     show_line(get_header(), 0, True, False)
-    if items[selected] != BLE_SETTING_ITEM:
-        show_line("Hold centre: delete", 1, False, False)
 
     # Line 0 is header.
     # Lines 1 to 5 are project list.
