@@ -41,6 +41,8 @@ BLE_SETTING_ITEM = "__ble_setting__"
 # On the EvoX1EV2 a download does not restart the board: the menu stays up,
 # stops a running program and runs the new one.
 STAYS_CONNECTED = globals().get("KEEP_CONNECTED", False)
+# How long the centre button is held to delete a program instead of running it.
+HOLD_MS = 1500
 
 
 # =========================
@@ -219,6 +221,8 @@ def menu_item_text(item):
 
 def display_menu(items, selected):
     show_line(get_header(), 0, True, False)
+    if items[selected] != BLE_SETTING_ITEM:
+        show_line("Hold centre: delete", 1, False, False)
 
     # Line 0 is header.
     # Lines 1 to 5 are project list.
@@ -299,6 +303,62 @@ def run_project(project_name):
     return True
 
 
+def held_long(btn):
+    """True if the button stays down long enough to mean "delete"."""
+    start = time.ticks_ms()
+    while btn.value() == 0:
+        if time.ticks_diff(time.ticks_ms(), start) >= HOLD_MS:
+            return True
+        time.sleep_ms(10)
+    return False
+
+
+def confirm_delete(name, seen):
+    """Asks before deleting program ``name``. No is selected to begin with."""
+    delete = False
+    drawn = False
+    # The button that opened this page is still down, and may stay down. Only
+    # a new press counts.
+    down = {btn for btn in (left_btn, right_btn, select_btn) if button_down(btn)}
+    while EvoPrograms.downloads == seen:
+        if not drawn:
+            show_line(get_header(), 0, True, False)
+            show_line("Delete program?", 1, False, False)
+            show_line(name, 2, False, False)
+            show_line(("  " if delete else "> ") + "No", 4, False, False)
+            show_line(("> " if delete else "  ") + "Yes, delete", 5, False, True)
+            drawn = True
+        for btn in (left_btn, right_btn, select_btn):
+            if not button_down(btn):
+                down.discard(btn)
+                continue
+            if btn in down:
+                continue
+            down.add(btn)
+            if btn is select_btn:
+                wait_button_release(select_btn)
+                if delete:
+                    delete_project(name)
+                note_held_buttons()
+                return
+            delete = not delete
+            drawn = False
+        live_tick()
+        time.sleep(0.05)
+
+
+def delete_project(name):
+    try:
+        EvoPrograms.delete(PROJECT_ROOT, name)
+    except (OSError, ValueError) as e:
+        display_error(e)
+        time.sleep(2)
+        return
+    manager = sys.modules.get("EvoDownloadManager")
+    if manager is not None:
+        manager.notify({"op": "PROGRAMS_CHANGED"})
+
+
 def show_status(line1, line2):
     show_line(get_header(), 0, True, False)
     show_line(line1, 2, False, False)
@@ -358,6 +418,7 @@ def main():
 
     selected = 0
     seen = EvoPrograms.downloads
+    deletions = EvoPrograms.deletions
     display_menu(items, selected)
     note_held_buttons()
     if STAYS_CONNECTED:
@@ -387,6 +448,17 @@ def main():
                         selected = items.index(name) if name in items else 0
                         display_menu(items, selected)
 
+            if EvoPrograms.deletions != deletions:
+                # Deleted here or by a computer. Keep the selection if it can be.
+                deletions = EvoPrograms.deletions
+                name = items[selected]
+                items = get_menu_items()
+                if name in items:
+                    selected = items.index(name)
+                else:
+                    selected = min(selected, len(items) - 1)
+                display_menu(items, selected)
+
             if button_pressed(left_btn):
                 selected -= 1
 
@@ -406,10 +478,14 @@ def main():
                 wait_button_release(right_btn)
 
             if button_pressed(select_btn):
-                wait_button_release(select_btn)
                 item = items[selected]
+                delete = item != BLE_SETTING_ITEM and held_long(select_btn)
+                if not delete:
+                    wait_button_release(select_btn)
 
-                if item != BLE_SETTING_ITEM:
+                if delete:
+                    confirm_delete(item, seen)
+                elif item != BLE_SETTING_ITEM:
                     if STAYS_CONNECTED:
                         let_go(select_btn)
                     if run_project(item):

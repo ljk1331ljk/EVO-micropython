@@ -39,6 +39,30 @@ to only save it. Timers or pins that a program set up
 itself can linger until the reset button is pressed. A program that uses a
 Bluetooth gamepad still takes downloads and stops.
 
+## Deleting programs
+
+On the board: select a program, hold the centre button for 1.5 s, choose
+"Yes, delete" with the left or right button and press the centre button. "No" is
+selected to begin with. A short press still runs the program, when the button is
+let go.
+
+From a computer, over Bluetooth or USB, when `HELLO_ACK` has
+`"program_delete": true`:
+
+- `{"op": "PROGRAMS"}` is answered with `{"op": "PROGRAMS_RESULT",
+  "programs": [{"name": "line", "size": 1234}], "free": 1000000,
+  "running": null}`. The programs are newest first, as in the menu. Sizes and
+  `free` are in bytes. `running` is the name of the running program.
+- `{"op": "DELETE_PROGRAM", "name": "line"}` deletes the program's folder and is
+  answered with `{"op": "PROGRAM_DELETED", "name": "line"}`, or `ERROR` with
+  code `DELETE_NOT_FOUND`, `DELETE_RUNNING` (send `STOP_PROGRAM` first),
+  `DELETE_BUSY` (a file of it is arriving) or `DELETE_FAIL`. Deleting cannot be
+  undone.
+- The board sends `{"op": "PROGRAMS_CHANGED"}` when a program is deleted with its
+  buttons.
+
+The X1P has the same menu and messages. The X1E has no menu, only the messages.
+
 ## Downloads over USB
 
 The menu stays up with a USB cable connected. A computer sends what it would
