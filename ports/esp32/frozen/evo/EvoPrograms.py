@@ -15,6 +15,7 @@ STOP_TRIES = 3
 pending = None  # the downloaded program that the menu has to run next
 menu_active = False  # a menu that stays running is up
 downloads = 0  # goes up with every finished download; the menu watches it
+deletions = 0  # and this with every deleted program
 _running = False  # a program started by the menu is running
 _name = None  # and this is its name
 _interrupted = False
@@ -153,6 +154,38 @@ def _tell(message, now=False):
         manager.notify(message, now)
     except Exception as e:
         print("telling the computer:", e)
+
+
+def _remove_tree(path):
+    if os.stat(path)[0] & 0x4000:
+        for name in os.listdir(path):
+            _remove_tree(path + "/" + name)
+        os.rmdir(path)
+    else:
+        os.remove(path)
+
+
+def delete(root, name):
+    """Deletes the program ``name`` and everything in its folder. Raises
+    ValueError with NOT_FOUND or RUNNING."""
+    global deletions, pending
+    # Only a folder directly in ``root``: nothing else can be reached.
+    if name in ("", ".", "..") or name not in os.listdir(root):
+        raise ValueError("NOT_FOUND")
+    path = root + "/" + name
+    if not os.stat(path)[0] & 0x4000:
+        raise ValueError("NOT_FOUND")
+    if _running and name == _name:
+        raise ValueError("RUNNING")
+    if pending == name:
+        pending = None
+    # main.py first: if the rest is cut short, it is no longer in the menu.
+    try:
+        os.remove(path + "/main.py")
+    except OSError:
+        pass
+    _remove_tree(path)
+    deletions += 1
 
 
 def running():

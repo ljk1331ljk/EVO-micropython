@@ -696,6 +696,39 @@ def _program_capabilities():
     }
 
 
+def _list_programs():
+    """The programs that have a main.py, newest first, as the menu has them."""
+    found = []
+    try:
+        names = os.listdir(PROGRAMS_ROOT)
+    except OSError:
+        return []
+    for name in names:
+        folder = PROGRAMS_ROOT + "/" + name
+        if _stat_path(folder + "/" + PROGRAM_MAIN_FILE) is None:
+            continue
+        order = _read_int_file(_program_download_order_path(name), 0)
+        if not order:
+            st = _stat_path(folder + "/" + PROGRAM_MAIN_FILE)
+            order = st[8] if len(st) > 8 else 0
+        found.append((-order, name, _folder_size(folder)))
+    found.sort()
+    return [{"name": name, "size": size} for _, name, size in found]
+
+
+def _folder_size(path):
+    size = 0
+    for name in os.listdir(path):
+        if name == PROGRAM_DOWNLOAD_ORDER_FILE:
+            continue
+        st = _stat_path(path + "/" + name)
+        if _is_dir_from_stat(st):
+            size += _folder_size(path + "/" + name)
+        elif st:
+            size += st[6]
+    return size
+
+
 def _program_download_counter_path():
     return PROGRAMS_ROOT + "/" + PROGRAM_DOWNLOAD_COUNTER_FILE
 
@@ -889,6 +922,8 @@ class EvoDownloadManager:
             "CONSOLE_OUTPUT",
             "STOP_PROGRAM",
             "INPUT",
+            "PROGRAMS",
+            "DELETE_PROGRAM",
         ]
         if _menu_board():
             # Live readings, which need the menu to drive them.
@@ -1569,6 +1604,7 @@ class EvoDownloadManager:
                     "program_events": _menu_board(),
                     "print_output": getattr(_evo, "ble_print", None) is not None,
                     "program_input": True,
+                    "program_delete": multi["supported"],
                     "running_program": EvoPrograms.running_program(),
                 }
             )
@@ -1643,6 +1679,14 @@ class EvoDownloadManager:
                     },
                 )
 
+            return
+
+        if op == "PROGRAMS":
+            self._handle_programs()
+            return
+
+        if op == "DELETE_PROGRAM":
+            self._handle_delete(cmd)
             return
 
         if op == "CRC32":
@@ -1968,6 +2012,45 @@ class EvoDownloadManager:
                 "op": op,
             },
         )
+
+    # -------------------------------------------------------------------------
+    # Programs on the board
+    # -------------------------------------------------------------------------
+
+    def _handle_programs(self):
+        try:
+            stat = os.statvfs("/")
+            self._notify_json(
+                {
+                    "op": "PROGRAMS_RESULT",
+                    "programs": _list_programs(),
+                    "free": stat[0] * stat[3],
+                    "running": EvoPrograms.running_program(),
+                }
+            )
+        except Exception as e:
+            self._error("PROGRAMS_FAIL", str(e))
+
+    def _handle_delete(self, cmd):
+        name = str(cmd.get("name", ""))
+        # A file of this program may be arriving.
+        if self._put_active and _program_name_from_path(self._put_path) == name:
+            self._error("DELETE_BUSY", "the program is being downloaded", {"name": name})
+            return
+        try:
+            EvoPrograms.delete(PROGRAMS_ROOT, name)
+        except ValueError as e:
+            self._error("DELETE_" + str(e), extra={"name": name})
+            return
+        except OSError as e:
+            self._error("DELETE_FAIL", str(e), {"name": name})
+            return
+        # A RESET after this has nothing of it left to show or to run.
+        prefix = "%s/%s/" % (PROGRAMS_ROOT, name)
+        self._uploaded = [p for p in self._uploaded if not p.startswith(prefix)]
+        if self._run_next == name:
+            self._run_next = None
+        self._notify_json({"op": "PROGRAM_DELETED", "name": name})
 
     # -------------------------------------------------------------------------
     # PUT abort
