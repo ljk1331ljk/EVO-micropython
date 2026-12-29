@@ -628,8 +628,13 @@ void EvoMotionGroup::beginMove()
             {
                 if (!_carry) { c += _baseC - _nowC; _refC = _nowC; }
             }
-            // With a gyro, a turn ends at the heading asked for.
-            else if (_gyro || !_carry) { h += _baseH - _nowH; _refH = _nowH; }
+            else
+            {
+                // A turn stays where the robot came to rest, and does not drive
+                // back. With a gyro, it ends at the heading asked for.
+                if (!_carry) _refC = _nowC;
+                if (_gyro || !_carry) { h += _baseH - _nowH; _refH = _nowH; }
+            }
         }
         else
         {
