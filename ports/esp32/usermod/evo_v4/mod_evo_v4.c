@@ -210,6 +210,12 @@ static mp_obj_t group_use_gyro(mp_obj_t self_in, mp_obj_t on) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_2(group_use_gyro_obj, group_use_gyro);
 
+static mp_obj_t group_forget_heading(mp_obj_t self_in) {
+    evo_v4_forget_heading(get(self_in));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(group_forget_heading_obj, group_forget_heading);
+
 static const mp_rom_map_elem_t group_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_close), MP_ROM_PTR(&group_close_obj) },
     { MP_ROM_QSTR(MP_QSTR_set_robot), MP_ROM_PTR(&group_set_robot_obj) },
@@ -231,6 +237,7 @@ static const mp_rom_map_elem_t group_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_stalled), MP_ROM_PTR(&group_stalled_obj) },
     { MP_ROM_QSTR(MP_QSTR_check), MP_ROM_PTR(&group_check_obj) },
     { MP_ROM_QSTR(MP_QSTR_use_gyro), MP_ROM_PTR(&group_use_gyro_obj) },
+    { MP_ROM_QSTR(MP_QSTR_forget_heading), MP_ROM_PTR(&group_forget_heading_obj) },
 };
 static MP_DEFINE_CONST_DICT(group_locals_dict, group_locals_table);
 

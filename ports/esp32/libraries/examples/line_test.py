@@ -8,7 +8,7 @@ hub = EvoHub()
 left = EvoMotor(Port.M2, Direction.COUNTERCLOCKWISE, type=EVOMotor200)
 right = EvoMotor(Port.M1, type=EVOMotor200)
 robot = EvoMotorPair(left, right, wheel_diameter=64, axle_track=124)
-line = EvoLineTrace(robot, ColorSensor(Port.I2C1), ColorSensor(Port.I2C2))
+line = EvoLineTrace(robot, EvoColorSensor(Port.I2C1), EvoColorSensor(Port.I2C2))
 
 
 def press(message):

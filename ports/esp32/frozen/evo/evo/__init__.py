@@ -12,7 +12,18 @@ import _evo
 from _evo import *
 
 from ._async import maybe_async, multitask, run_task
-from .devices import IMU, ColorSensor, LineSensor, Servo, UltrasonicSensor
+from .devices import (
+    IMU,
+    ColorSensor,
+    EvoColorSensor,
+    EvoIMU,
+    EvoLineSensor,
+    EvoServo,
+    EvoTOF,
+    LineSensor,
+    Servo,
+    UltrasonicSensor,
+)
 from .hubs import EvoHub, getRGBCount, setRGB
 from .parameters import Axis, Button, Color, Direction, Port, Stop
 from .tools import StopWatch, wait
@@ -59,11 +70,17 @@ __all__ = tuple(name for name in dir(_evo) if not name.startswith("_")) + (
     "EvoHub",
     "setRGB",
     "getRGBCount",
-    "Servo",
+    "EvoServo",
+    "EvoColorSensor",
+    "EvoTOF",
+    "EvoLineSensor",
+    "EvoIMU",
+    # The older names.
     "ColorSensor",
     "UltrasonicSensor",
     "LineSensor",
     "IMU",
+    "Servo",
     "Axis",
     "Button",
     "Color",

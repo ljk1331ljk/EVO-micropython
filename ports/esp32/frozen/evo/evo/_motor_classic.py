@@ -49,6 +49,7 @@ class EvoMotor:
         self._offset = 0
         self._max_speed = 5000.0
         self._job = None
+        self.commands = 0  # commands to this motor on its own, watched by EvoMotorPair
 
     def native(self):
         self._cancel()
@@ -59,6 +60,8 @@ class EvoMotor:
         method = getattr(self._motor, name)
 
         def call(*args):
+            if name.startswith(("run", "move")):
+                self.commands += 1
             self._cancel()
             return method(*args)
 
@@ -100,6 +103,7 @@ class EvoMotor:
     # ---- moving
 
     def stop(self):
+        self.commands += 1
         self._cancel()
         self._motor.coast()
 
@@ -107,15 +111,18 @@ class EvoMotor:
         self.stop()
 
     def brake(self):
+        self.commands += 1
         self._cancel()
         self._motor.brake()
 
     def hold(self):
+        self.commands += 1
         self._cancel()
         self._motor.hold()
 
     def run(self, power):
         """Power mode, -4095..4095, without speed control."""
+        self.commands += 1
         self._cancel()
         self._motor.runPower(clamp(int(power), -4095, 4095))
 
@@ -128,6 +135,7 @@ class EvoMotor:
         return clamp(speed, -self._max_speed, self._max_speed) * self._gear
 
     def _start(self, job, wait):
+        self.commands += 1
         self._cancel()
         self._motor.clearStall()
         self._motor.resetSpeedControl()
@@ -257,6 +265,10 @@ class EvoMotorPair:
         self._straight_power = 2000
         self._turn_power = 1500
         self._gyro = False
+        # With the gyro: (gyro heading, angle()) asked for so far, so that errors
+        # do not add up. None: the next move starts from the measured heading.
+        self._aim = None
+        self._alone = None  # the motors' command counts when _aim was set
         self._distance = 0.0
         self._angle = 0.0
         self._wheel = None
@@ -273,7 +285,37 @@ class EvoMotorPair:
 
     def __getattr__(self, name):
         # Older functions: moveDegrees, moveTime, setIMUPID, ...
-        return getattr(self._pair, name)
+        method = getattr(self._pair, name)
+        if name not in ("moveDegrees", "runDegrees", "moveTime"):
+            return method
+
+        def call(*args):
+            self._aim = None
+            return method(*args)
+
+        return call
+
+    def _heading(self):
+        return getattr(self._imu, "device", self._imu).getEulerX()
+
+    def _commands(self):
+        return self.left_motor.commands, self.right_motor.commands
+
+    def _target(self):
+        if self._aim is None or self._alone != self._commands():
+            self._set_aim(self._heading(), self.angle())
+        return self._aim
+
+    def _set_aim(self, heading, angle):
+        self._aim = (heading % 360, angle)
+        self._alone = self._commands()
+
+    def _reset_gyro(self):
+        """The heading measured now becomes 0, for angle() and the moves. Gyro only."""
+        if self._gyro:
+            self._need_robot()
+            self._angle = -self._travel()[1]
+            self._aim = None
 
     def set_robot(self, wheel_diameter, axle_track, trim=0):
         if wheel_diameter <= 0 or not axle_track or axle_track <= 0:
@@ -282,6 +324,7 @@ class EvoMotorPair:
             raise ValueError("trim is not supported on this board")
         self._wheel = float(wheel_diameter)
         self._track = float(axle_track)
+        self._aim = None
         # distance() and angle() count from here.
         travel = self._travel()
         self._distance, self._angle = -travel[0], -travel[1]
@@ -332,30 +375,48 @@ class EvoMotorPair:
         if not wait:
             raise NotImplementedError("wait=False needs the EvoX1EV2")
 
-    def straight(self, distance, then=Stop.HOLD, wait=True):
+    def straight(self, distance, then=Stop.HOLD, wait=True, reset_gyro=False):
         self._no_wait(wait)
         self._need_robot()
+        if reset_gyro:
+            self._reset_gyro()
         if not self._gyro:
+            self._aim = None
             return self._wheels(distance, distance, self._straight_power, then)
         degrees = int(round(self._degrees(abs(distance))))
         if degrees:
+            heading = self._target()[0]
             self._begin_move()
             power = self._straight_power if distance > 0 else -self._straight_power
-            self._pair.straight(power, degrees, then)
+            self._pair.straight(power, degrees, then, True, heading)
 
-    def turn(self, angle, then=Stop.HOLD, wait=True, absolute=False):
+    def turn(self, angle, then=Stop.HOLD, wait=True, absolute=False, reset_gyro=False):
         self._no_wait(wait)
         self._need_robot()
-        if absolute:
-            angle -= self.angle()
+        if reset_gyro:
+            self._reset_gyro()
         if not self._gyro:
+            self._aim = None
+            if absolute:
+                angle -= self.angle()
             arc = math.radians(angle) * self._track / 2
             return self._wheels(arc, -arc, self._turn_power, then)
-        if angle:
+        heading, asked = self._target()
+        if absolute:
+            angle -= asked
+        heading += angle
+        asked += angle
+        # From where the robot is, so that the error of earlier moves goes too.
+        turn = angle + (heading - angle - self._heading() + 180) % 360 - 180
+        self._aim = None  # stays so if the turn does not finish
+        if abs(turn) >= 1:
             self._begin_move()
-            self._pair.turn(self._turn_power, angle, then)
+            self._pair.turn(self._turn_power, turn, then)
+            if self._pair.getStalled():
+                return
+        self._set_aim(heading, asked)
 
-    def arc(self, radius, angle=None, distance=None, then=Stop.HOLD, wait=True):
+    def arc(self, radius, angle=None, distance=None, then=Stop.HOLD, wait=True, reset_gyro=False):
         self._no_wait(wait)
         self._need_robot()
         if not radius:
@@ -366,20 +427,35 @@ class EvoMotorPair:
             angle = math.degrees(distance / abs(radius))
         centre = math.radians(abs(radius) * angle)
         side = math.radians(-angle if radius < 0 else angle) * self._track / 2
+        if reset_gyro:
+            self._reset_gyro()
+        aim = self._target() if self._gyro else None
+        self._aim = None
         self._wheels(centre + side, centre - side, self._straight_power, then)
+        if aim and not self._pair.getStalled():
+            turned = -angle if radius < 0 else angle
+            self._set_aim(aim[0] + turned, aim[1] + turned)
 
-    def arc_distance(self, radius, distance, then=Stop.HOLD, wait=True):
-        self.arc(radius, distance=distance, then=then, wait=wait)
+    def arc_distance(self, radius, distance, then=Stop.HOLD, wait=True, reset_gyro=False):
+        self.arc(radius, distance=distance, then=then, wait=wait, reset_gyro=reset_gyro)
 
-    def drive(self, speed, turn_rate):
+    def drive(self, speed, turn_rate, reset_gyro=False):
         """Keeps driving until the next command. mm/s and deg/s."""
         self._need_robot()
         side = math.radians(turn_rate) * self._track / 2
         k = 360 / (math.pi * self._wheel)
+        if reset_gyro:
+            self._reset_gyro()
+        # drive() does not steer by the gyro here. Straight, it keeps the target.
+        aim = self._target() if self._gyro and not turn_rate else None
         self.left_motor.run_speed((speed + side) * k)
         self.right_motor.run_speed((speed - side) * k)
+        self._aim = None
+        if aim:
+            self._set_aim(*aim)
 
     def moveSpeed(self, left_speed, right_speed):
+        self._aim = None
         self.left_motor._cancel()
         self.right_motor._cancel()
         self._pair.moveSpeed(left_speed, right_speed)
@@ -387,6 +463,7 @@ class EvoMotorPair:
     move = moveSpeed
 
     def movePower(self, left_power, right_power):
+        self._aim = None
         self.left_motor._cancel()
         self.right_motor._cancel()
         self._pair.movePower(left_power, right_power)
@@ -438,10 +515,13 @@ class EvoMotorPair:
         travel = self._travel()
         self._distance = distance - travel[0]
         self._angle = angle - travel[1]
+        self._aim = None
 
     def use_gyro(self, gyro):
         """use_gyro(imu) sets the gyro and turns it on; use_gyro(False) and (True) switch it."""
         if gyro is not True and gyro is not False:
+            if gyro is not self._imu:
+                self._aim = None
             self._imu = gyro
             self._make()
             gyro = True

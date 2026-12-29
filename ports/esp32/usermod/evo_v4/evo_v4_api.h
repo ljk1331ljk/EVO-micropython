@@ -63,6 +63,7 @@ bool evo_v4_active(evo_v4_group_t *g);
 bool evo_v4_stalled(evo_v4_group_t *g);
 const char *evo_v4_error(evo_v4_group_t *g);
 bool evo_v4_use_gyro(evo_v4_group_t *g, bool on);
+void evo_v4_forget_heading(evo_v4_group_t *g);
 // The newest gyro heading in degrees, clockwise positive, without wrapping.
 void evo_v4_feed_heading(double degrees);
 
