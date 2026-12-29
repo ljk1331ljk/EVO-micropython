@@ -1,10 +1,10 @@
-"""Sensors and servos with Pybricks-style names."""
+"""Sensors and servos, with Pybricks-style methods."""
 
 from ._async import reading
 from .parameters import Color
 
 
-class Servo:
+class EvoServo:
     """A servo on SERVO1.. (or a free GPIO)."""
 
     def __init__(self, port, *args, **kwargs):
@@ -98,7 +98,7 @@ class EvoColorSensor:
         return getattr(self._sensor, name)
 
 
-class EvoUltrasonicSensor:
+class EvoTOF:
     """EVO distance sensor (time of flight) on an I2C port."""
 
     def __init__(self, port, *args, **kwargs):
@@ -204,8 +204,9 @@ class EvoIMU:
         return euler[2], euler[1]
 
 
-# The names before every sensor had Evo in front. Older programs still use them.
+# The names before these had Evo in front. Older programs still use them.
 IMU = EvoIMU
 ColorSensor = EvoColorSensor
-UltrasonicSensor = EvoUltrasonicSensor
+UltrasonicSensor = EvoTOF
+Servo = EvoServo
 LineSensor = EvoLineSensor
