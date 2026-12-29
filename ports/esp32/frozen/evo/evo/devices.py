@@ -22,7 +22,7 @@ class Servo:
         return getattr(self._servo, name)
 
 
-class ColorSensor:
+class EvoColorSensor:
     """EVO RGB color sensor on an I2C port."""
 
     def __init__(self, port, *args, **kwargs):
@@ -98,7 +98,7 @@ class ColorSensor:
         return getattr(self._sensor, name)
 
 
-class UltrasonicSensor:
+class EvoUltrasonicSensor:
     """EVO distance sensor (time of flight) on an I2C port."""
 
     def __init__(self, port, *args, **kwargs):
@@ -114,7 +114,7 @@ class UltrasonicSensor:
         return getattr(self._sensor, name)
 
 
-class LineSensor:
+class EvoLineSensor:
     """Line sensor array on an I2C port."""
 
     def __init__(self, port, *args, **kwargs):
@@ -129,11 +129,11 @@ class LineSensor:
         return reading(self._sensor.readAll)
 
 
-class IMU:
+class EvoIMU:
     """BNO055 orientation sensor on an I2C port. Heading is clockwise positive and
     does not wrap at 360. Read it at least once per half turn."""
 
-    def __init__(self, port):
+    def __init__(self, port, address=None):
         from EvoIMU import EvoIMU
         from I2CDevice import I2CA
 
@@ -141,7 +141,8 @@ class IMU:
         # The address that answers first, or waiting for the other one is wasted.
         I2CA.switch_channel(port)
         found = I2CA.i2c.scan()
-        for address in sorted((0x28, 0x29), key=lambda a: a not in found):
+        addresses = (address,) if address else sorted((0x28, 0x29), key=lambda a: a not in found)
+        for address in addresses:
             try:
                 self.device = EvoIMU(port, address=address)
                 break
@@ -154,6 +155,9 @@ class IMU:
         self._turned = 0.0
         self._offset = 0.0
         self._busy = False
+
+    def __getattr__(self, name):
+        return getattr(self.device, name)
 
     def busy(self):
         """True while the main program uses the bus, so a timer must not."""
@@ -198,3 +202,10 @@ class IMU:
         """(pitch, roll) in degrees."""
         euler = self.device.getEuler()
         return euler[2], euler[1]
+
+
+# The names before every sensor had Evo in front. Older programs still use them.
+IMU = EvoIMU
+ColorSensor = EvoColorSensor
+UltrasonicSensor = EvoUltrasonicSensor
+LineSensor = EvoLineSensor

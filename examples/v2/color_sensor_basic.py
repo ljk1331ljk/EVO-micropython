@@ -1,7 +1,7 @@
 from evo import *
 
 
-sensor = ColorSensor(Port.I2C1)
+sensor = EvoColorSensor(Port.I2C1)
 
 print("RGB:", sensor.rgb())
 print("HSV:", sensor.hsv())
