@@ -1049,8 +1049,9 @@ static mp_obj_t mp_getIMUTurnPID(mp_obj_t self_in) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(mp_getIMUTurnPID_obj, mp_getIMUTurnPID);
 
-// straight(power, degrees[, stopBehavior[, relative]])
+// straight(power, degrees[, stopBehavior[, relative[, target]]])
 // relative=true holds the raw heading at movement start; false holds absolute 0.
+// A target holds that raw heading instead.
 static mp_obj_t mp_straight(size_t n_args, const mp_obj_t *args) {
     evo_motorpair_obj_t *self = MP_OBJ_TO_PTR(args[0]);
     int speed = obj_get_rounded_int(args[1]);
@@ -1070,6 +1071,9 @@ static mp_obj_t mp_straight(size_t n_args, const mp_obj_t *args) {
 
     self->busy = true;
     pair_init_move_degrees(self, &st);
+    if (n_args >= 6) {
+        st.imuTargetHeading = (float)mp_obj_get_float(args[5]);
+    }
     while (1) {
         MICROPY_EVENT_POLL_HOOK;
         if (pair_step_move_degrees(self, &st)) {
@@ -1080,7 +1084,7 @@ static mp_obj_t mp_straight(size_t n_args, const mp_obj_t *args) {
     self->busy = false;
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_straight_obj, 3, 5, mp_straight);
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mp_straight_obj, 3, 6, mp_straight);
 
 static void pair_run_turn_degrees_pd(evo_motorpair_obj_t *self,
     int maxPower,
@@ -1132,7 +1136,7 @@ static mp_obj_t mp_turn(size_t n_args, const mp_obj_t *args) {
         : self->stopBehavior;
     int correctionTimeMs = (n_args >= 5) ? mp_obj_get_int(args[4]) : 300;
 
-    if (angle < -360.0f || angle > 360.0f) {
+    if (angle < -540.0f || angle > 540.0f) {
         mp_raise_ValueError(MP_ERROR_TEXT("angle must be between -360 and 360"));
     }
     if (correctionTimeMs < 0) {

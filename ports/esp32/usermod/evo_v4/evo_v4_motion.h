@@ -90,6 +90,10 @@ public:
     bool usesGyro() const {
         return _gyro;
     }
+    /** With a gyro, the next move starts from the heading measured when it is called. */
+    void forgetHeading() {
+        _aimed = false;
+    }
 
     /** Moves along c and h together. When only one of them is used, it is measured from where the command was given. */
     bool move(float c, float h, const Limits &limits, MotorStop then, bool wait);
@@ -165,6 +169,10 @@ private:
     Limits _slewC {}, _slewH {};
     EvoSCurve _curve;
     float _sideMax = 1; // mm*s, one degree of heading for a second
+    // With a gyro, moves steer to _aimH, the heading (as h) asked for so far, not
+    // to where the last move ended, so that errors do not add up.
+    double _aimH = 0;
+    bool _aimed = false, _turning = false; // _turning: the move changes _aimH
     uint32_t _launchCount[2] = {0, 0};
     bool _moved[2] = {false, false}, _correcting[2] = {false, false};
     float _trackSpeed = 0;

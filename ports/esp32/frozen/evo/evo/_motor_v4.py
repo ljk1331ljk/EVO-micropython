@@ -393,11 +393,22 @@ class EvoMotorPair:
         group.move(c, h, limits[0], limits[1], limits[2], then)
         return _finish(group, claim, wait)
 
-    def straight(self, distance, then=Stop.HOLD, wait=True):
+    def _reset_gyro(self):
+        """The heading measured now becomes 0, for angle() and the moves. Gyro only."""
+        if self._gyro_timer is not None:
+            group = self._ready()
+            self._angle = -group.position()[1] / self._mm_per_deg
+            group.forget_heading()
+
+    def straight(self, distance, then=Stop.HOLD, wait=True, reset_gyro=False):
+        if reset_gyro:
+            self._reset_gyro()
         return self._path(distance, 0, then, wait)
 
-    def turn(self, angle, then=Stop.HOLD, wait=True, absolute=False):
+    def turn(self, angle, then=Stop.HOLD, wait=True, absolute=False, reset_gyro=False):
         """Turns in place by an angle, or to a heading if ``absolute``."""
+        if reset_gyro:
+            self._reset_gyro()
         if not absolute:
             return self._path(0, math.radians(angle) * self._track / 2, then, wait)
         group = self._ready()
@@ -406,7 +417,7 @@ class EvoMotorPair:
         group.turn_to((angle - self._angle) * self._mm_per_deg, s, a, d, then)
         return _finish(group, claim, wait)
 
-    def arc(self, radius, angle=None, distance=None, then=Stop.HOLD, wait=True):
+    def arc(self, radius, angle=None, distance=None, then=Stop.HOLD, wait=True, reset_gyro=False):
         """Drives along a circle, to the right for a positive radius."""
         if not radius:
             raise ValueError("the radius cannot be zero: use turn()")
@@ -415,18 +426,22 @@ class EvoMotorPair:
         if angle is None:
             angle = math.degrees(distance / abs(radius))
         side = -angle if radius < 0 else angle
+        if reset_gyro:
+            self._reset_gyro()
         return self._path(
             math.radians(abs(radius) * angle), math.radians(side) * self._track / 2, then, wait
         )
 
-    def arc_distance(self, radius, distance, then=Stop.HOLD, wait=True):
-        return self.arc(radius, distance=distance, then=then, wait=wait)
+    def arc_distance(self, radius, distance, then=Stop.HOLD, wait=True, reset_gyro=False):
+        return self.arc(radius, distance=distance, then=then, wait=wait, reset_gyro=reset_gyro)
 
-    def drive(self, speed, turn_rate):
+    def drive(self, speed, turn_rate, reset_gyro=False):
         """Keeps driving until the next command. mm/s and deg/s."""
         group = self._ready()
         s, t = self._straight_limits(), self._turn_limits()
         self._claim()
+        if reset_gyro:
+            self._reset_gyro()
         group.drive(speed, turn_rate * self._mm_per_deg, s[0], s[1], s[2], t[0], t[1], t[2])
 
     def stop(self, then=Stop.COAST):
@@ -485,6 +500,7 @@ class EvoMotorPair:
         c, h = self._ready().position()
         self._distance = distance - c
         self._angle = angle - h / self._mm_per_deg
+        self._group.forget_heading()
 
     def use_gyro(self, gyro):
         """use_gyro(imu) sets the gyro and turns it on; use_gyro(False) and (True) switch it.
@@ -495,8 +511,9 @@ class EvoMotorPair:
             group.use_gyro(False)
             self._stop_gyro_timer()
             return
-        if gyro is not True:
+        if gyro is not True and gyro is not self._imu:
             self._imu = gyro
+            group.forget_heading()
         if self._imu is None:
             raise RuntimeError("set the gyro first: use_gyro(imu)")
         from machine import Timer
@@ -507,7 +524,8 @@ class EvoMotorPair:
         def feed(_=None):
             if not imu.busy():
                 try:
-                    _evo_v4.feed_heading(imu.heading())
+                    # Without the offset: reset_heading() is for the IMU's own reading.
+                    _evo_v4.feed_heading(imu.heading() - getattr(imu, "_offset", 0))
                 except OSError:
                     pass  # the controller stops the move if this goes on
 

@@ -249,9 +249,19 @@ bool EvoMotionGroup::accept(const Request &request, bool wait)
     EvoMotionEngine::claim(this, mask());
     const State was = _state;
     // Continue from the held target, so that small errors do not add up.
-    _carry = was == Hold && fabs(_targetC - c) < 5 && fabs(_targetH - h) < 5;
+    _carry = was == Hold && fabs(_targetC - c) < 5 && (_gyro || fabs(_targetH - h) < 5);
     _baseC = _carry ? _targetC : c;
     _baseH = _carry ? _targetH : h;
+    // A turn that this move cuts short is not finished later.
+    if (!_done && _turning)
+        _aimed = false;
+    if (_gyro)
+    {
+        _baseH = _aimed ? _aimH : h;
+        _aimH = request.absoluteTurn ? request.h : _baseH + request.h;
+    }
+    _turning = _gyro && fabs(_aimH - _baseH) > 1e-6;
+    _aimed = _gyro;
     _request = request;
     _untilStalled = false;
     _limit = MaxPower;
@@ -327,6 +337,14 @@ bool EvoMotionGroup::drive(float c, float h, const Limits &straight, const Limit
     }
     _goalC = c * ratio;
     _goalH = h * ratio;
+    // Straight driving steers to the heading asked for. A turn rate gives it up.
+    if (!_done && _turning)
+        _aimed = false;
+    _turning = false;
+    if (h)
+        _aimed = false;
+    else if (_gyro && _aimed)
+        _refH = _aimH;
     _slewC = straight;
     _slewH = turn;
     _limit = MaxPower;
@@ -396,6 +414,8 @@ bool EvoMotionGroup::halt(MotorStop how)
     EvoMotionEngine::claim(this, mask());
     const bool interrupted = !_done;
     _untilStalled = false;
+    if (interrupted && _turning)
+        _aimed = _turning = false;
     if (how == HOLD)
     {
         _targetC = c;
@@ -542,6 +562,7 @@ void EvoMotionGroup::cancel(const char *reason)
     _state = Idle;
     _pending = _landing = false;
     _carry = false;
+    _aimed = _turning = false; // another command moves the motors
     if (!_done)
     {
         _error = reason;
@@ -554,6 +575,9 @@ void EvoMotionGroup::finish(bool ok, const char *reason, MotorStop then)
 {
     if (!ok)
         then = BRAKE;
+    if (!ok && _turning)
+        _aimed = false;
+    _turning = false;
     _pending = _untilStalled = _landing = false;
     _trackSpeed = 0;
     if (then == HOLD)
@@ -600,16 +624,17 @@ void EvoMotionGroup::beginMove()
         {
             // Straight or turn: count from where the command was given, even if
             // the robot rolled on while it slowed down for this move.
-            if (!_carry)
+            if (fabs(c) >= 1e-6 || r.absolute)
             {
-                if (fabs(c) >= 1e-6 || r.absolute) { c += _baseC - _nowC; _refC = _nowC; }
-                else { h += _baseH - _nowH; _refH = _nowH; }
+                if (!_carry) { c += _baseC - _nowC; _refC = _nowC; }
             }
+            // With a gyro, a turn ends at the heading asked for.
+            else if (_gyro || !_carry) { h += _baseH - _nowH; _refH = _nowH; }
         }
         else
         {
             _refC = _carry ? _baseC : _nowC;
-            _refH = _carry ? _baseH : _nowH;
+            _refH = _carry || _gyro ? _baseH : _nowH;
         }
         distance = fmax(fabs(c), fabs(h));
         _kc = distance > 0 ? c / distance : 1;
@@ -725,11 +750,19 @@ void EvoMotionGroup::velocityStep(float dt, int32_t (&out)[2])
     }
     _refC += _smoothC * dt;
     _refH += _smoothH * dt;
-    // Do not store up more than the wheels can catch up with.
+    // Driving straight with no heading yet: take it once a turn has died away.
+    if (_gyro && !_aimed && !_goalH && fabsf(_smoothH) < 0.5f)
+    {
+        _aimH = _refH = _nowH;
+        _aimed = true;
+    }
+    // Do not store up more than the wheels can catch up with. A gyro heading
+    // that is driven straight along is kept, however far off the robot is.
     _refC = _nowC + constrain(_refC - _nowC, -15.0, 15.0);
-    _refH = _nowH + constrain(_refH - _nowH, -10.0, 10.0);
+    if (!_gyro || _goalH || fabsf(_smoothH) >= 0.5f)
+        _refH = _nowH + constrain(_refH - _nowH, -10.0, 10.0);
     const float goC = _smoothC + AlongP * float(_refC - _nowC);
-    const float goH = _count == 2 ? _smoothH - side(_nowH - _refH, dt) : 0;
+    const float goH = _count == 2 ? _smoothH - side(constrain(_nowH - _refH, -10.0, 10.0), dt) : 0;
     const float aC = (_smoothC - beforeC) / dt, aH = (_smoothH - beforeH) / dt;
     for (int w = 0; w < _count; ++w)
     {
