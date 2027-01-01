@@ -34,6 +34,7 @@ namespace
 
     const char NoAnswer[] = "the motor controller does not answer";
     const char NoGyro[] = "the gyro does not answer";
+    const char WrongGyro[] = "the gyro and the wheels disagree: mount the gyro flat, with its top up";
     const char NoProfile[] = "no profile for this motor type: set one, or use run() and dc()";
 
     float slew(float now, float goal, const EvoMotionGroup::Limits &limits, float dt)
@@ -241,6 +242,7 @@ bool EvoMotionGroup::accept(const Request &request, bool wait)
         return fail("the distance or angle is too large");
     for (int w = 0; w < _count; ++w)
         _wheels[w].motor->pauseMotorTask();
+    checkGyro();
     double c, h;
     if (!position(c, h))
         return fail(NoAnswer);
@@ -314,8 +316,11 @@ bool EvoMotionGroup::drive(float c, float h, const Limits &straight, const Limit
     if (!(fabsf(c) <= 10000) || !(fabsf(h) <= 10000))
         return fail("the speed is out of range");
     if (_state != Velocity)
+    {
         for (int w = 0; w < _count; ++w)
             _wheels[w].motor->pauseMotorTask();
+        checkGyro();
+    }
     double nowC = 0, nowH = 0;
     if (_state != Velocity && !position(nowC, nowH))
         return fail(NoAnswer);
@@ -457,7 +462,8 @@ bool EvoMotionGroup::position(double &c, double &h)
     double degrees;
     uint32_t us;
     EvoHeading *gyro = _gyro;
-    if (gyro && !active() && gyro->latestHeading(degrees, us))
+    if (gyro && !_gyroOff && !_needZero && !active() && gyro->latestHeading(degrees, us)
+        && micros() - us <= GyroTimeout)
         h = degrees * _sideMax - _gyroZero;
     else
         h += _shift;
@@ -470,12 +476,9 @@ bool EvoMotionGroup::useGyro(EvoHeading *gyro)
         return false;
     for (uint32_t start = millis(); active() && millis() - start < 200;)
         delay(1);
-    double c, h, degrees = 0;
-    uint32_t us;
+    double c, h;
     if (active() || !position(c, h))
         return fail(NoAnswer);
-    if (gyro && (!gyro->startHeading() || !gyro->latestHeading(degrees, us)))
-        return fail(NoGyro);
     if (!EvoMotionEngine::lock())
         return fail(NoAnswer);
     // Continue from the present heading.
@@ -485,9 +488,58 @@ bool EvoMotionGroup::useGyro(EvoHeading *gyro)
     if (!position(wheelsC, wheelsH))
         return fail(NoAnswer);
     _shift += h - wheelsH;
+    _gyroError = nullptr;
+    if (_wrong)
+        _aimed = false;
+    _gyroOff = _resync = _wrong = false;
+    // A gyro that does not answer yet is lined up when it does.
+    double degrees = 0;
+    uint32_t us;
+    _needZero = gyro && (!gyro->startHeading() || !gyro->latestHeading(degrees, us));
+    if (_needZero)
+    {
+        _gyroOff = true;
+        _gyroError = NoGyro;
+    }
     _gyroZero = degrees * _sideMax - h;
     _gyro = gyro;
     return true;
+}
+
+// A new move: use the gyro if it answers and can still be believed.
+void EvoMotionGroup::checkGyro()
+{
+    if (!_gyro)
+        return;
+    double degrees;
+    uint32_t us;
+    const bool answers = _gyro->latestHeading(degrees, us) && micros() - us < 200000;
+    const char *why = _wrong ? WrongGyro : !answers ? NoGyro : nullptr;
+    if (!why && _needZero)
+    {
+        double c, h;
+        if (!position(c, h))
+            return;
+        _gyroZero = degrees * _sideMax - h;
+        _needZero = false;
+    }
+    if (!why && _gyroOff)
+        _resync = true;
+    _gyroError = why;
+    _gyroOff = why != nullptr;
+}
+
+// The wheels finish the move.
+void EvoMotionGroup::gyroFailed(const char *why)
+{
+    _gyroError = why;
+    _gyroOff = true;
+    if (why != WrongGyro)
+        return;
+    // Undo what it pulled the heading by. The heading asked for was in its terms.
+    _wrong = true;
+    _shift = _slowShift;
+    _aimed = _turning = false;
 }
 
 // Returns why the gyro cannot be used, or nullptr.
@@ -497,17 +549,19 @@ const char *EvoMotionGroup::mergeGyro(double encoderH, uint32_t now, float dt)
     uint32_t us;
     if (!_gyro->latestHeading(degrees, us) || int32_t(now - us) > int32_t(GyroTimeout))
         return NoGyro;
-    if (us != _gyroUs || _fresh)
+    const bool restart = _fresh || _resync;
+    if (us != _gyroUs || restart)
     {
         _gyroUs = us;
         // Compare with where the encoders were when the gyro measured.
         const float rate = (_wheels[0].shown - _wheels[1].shown) / 2 / _rpmPerSpeed;
         const float age = constrain(int32_t(now - us) * 1e-6f, 0.f, 0.2f) + GyroDelay;
         const double shift = degrees * _sideMax - _gyroZero - (encoderH - (_fresh ? 0 : rate * age));
-        if (_fresh)
+        if (restart)
         {
             _shift = _slowShift = shift;
             _slowH = encoderH;
+            _resync = false;
         }
         else
             _shift += dt / ((_quiet ? GyroBlendStill : GyroBlend) + dt) * (shift - _shift);
@@ -517,7 +571,7 @@ const char *EvoMotionGroup::mergeGyro(double encoderH, uint32_t now, float dt)
     _slowH += slow * (encoderH - _slowH);
     // A gyro that is upside down or stuck would make the robot spin.
     if (fabs(_shift - _slowShift) > 20 * _sideMax + 0.5 * fabs(encoderH - _slowH))
-        return "the gyro and the wheels disagree: mount the gyro flat, with its top up";
+        return WrongGyro;
     return nullptr;
 }
 
@@ -800,7 +854,7 @@ void EvoMotionGroup::holdStep(float dt, int32_t (&out)[2])
             goal = goal < 0 ? -5 : 5;
         out[w] = _wheels[w].control(profile, goal, 0, dt, _trackSpeed ? MaxPower : HoldPower);
     }
-    if (_landing && ((!_correcting[0] && !_correcting[1] && _quiet >= (_gyro ? 8 : 2)) || _lastUs - _landUs > 500000))
+    if (_landing && ((!_correcting[0] && !_correcting[1] && _quiet >= (_gyro && !_gyroOff ? 8 : 2)) || _lastUs - _landUs > 500000))
         finish(true, "", HOLD);
 }
 
@@ -832,11 +886,11 @@ void EvoMotionGroup::tick(const int32_t (&counts)[6], int32_t (&duties)[6])
     _nowC = (travel[0] + travel[1]) / 2;
     _nowH = (travel[0] - travel[1]) / 2;
     _quiet = still && !_fresh ? _quiet + 1 : 0;
-    const char *problem = _gyro ? mergeGyro(_nowH, us, dt) : nullptr;
+    const char *problem = _gyro && !_gyroOff ? mergeGyro(_nowH, us, dt) : nullptr;
+    if (problem && _state != Release && _state != Power)
+        gyroFailed(problem);
     _nowH += _shift;
     _fresh = false;
-    if (problem && _state != Release && _state != Power)
-        finish(false, problem, BRAKE);
 
     int32_t out[2] = {EVO_DUTY_BRAKE, EVO_DUTY_BRAKE};
     if (_state == Settle && _quiet >= StillTicks)

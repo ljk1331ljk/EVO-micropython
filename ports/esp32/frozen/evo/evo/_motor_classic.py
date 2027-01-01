@@ -517,6 +517,10 @@ class EvoMotorPair:
         self._angle = angle - travel[1]
         self._aim = None
 
+    def gyro_error(self):
+        """Only the EvoX1EV2 reports gyro errors."""
+        return None
+
     def use_gyro(self, gyro):
         """use_gyro(imu) sets the gyro and turns it on; use_gyro(False) and (True) switch it."""
         if gyro is not True and gyro is not False:

@@ -4,6 +4,8 @@
 #if MICROPY_HW_EVO_RP2354
 
 #include "py/runtime.h"
+#include <string.h>
+
 #include "evo_v4_api.h"
 
 typedef struct {
@@ -216,6 +218,12 @@ static mp_obj_t group_forget_heading(mp_obj_t self_in) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_1(group_forget_heading_obj, group_forget_heading);
 
+static mp_obj_t group_gyro_error(mp_obj_t self_in) {
+    const char *why = evo_v4_gyro_error(get(self_in));
+    return why ? mp_obj_new_str(why, strlen(why)) : mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(group_gyro_error_obj, group_gyro_error);
+
 static const mp_rom_map_elem_t group_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_close), MP_ROM_PTR(&group_close_obj) },
     { MP_ROM_QSTR(MP_QSTR_set_robot), MP_ROM_PTR(&group_set_robot_obj) },
@@ -238,6 +246,7 @@ static const mp_rom_map_elem_t group_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_check), MP_ROM_PTR(&group_check_obj) },
     { MP_ROM_QSTR(MP_QSTR_use_gyro), MP_ROM_PTR(&group_use_gyro_obj) },
     { MP_ROM_QSTR(MP_QSTR_forget_heading), MP_ROM_PTR(&group_forget_heading_obj) },
+    { MP_ROM_QSTR(MP_QSTR_gyro_error), MP_ROM_PTR(&group_gyro_error_obj) },
 };
 static MP_DEFINE_CONST_DICT(group_locals_dict, group_locals_table);
 
