@@ -90,6 +90,10 @@ public:
     bool usesGyro() const {
         return _gyro;
     }
+    /** Why the gyro was not used for the latest move, or nullptr. A gyro never ends a move. */
+    const char *gyroError() const {
+        return _gyroError;
+    }
     /** With a gyro, the next move starts from the heading measured when it is called. */
     void forgetHeading() {
         _aimed = false;
@@ -173,6 +177,16 @@ private:
     // to where the last move ended, so that errors do not add up.
     double _aimH = 0;
     bool _aimed = false, _turning = false; // _turning: the move changes _aimH
+    // A gyro error never ends a move. Without readings the wheels finish it; a gyro
+    // that disagrees with the wheels is flagged and still followed.
+    const char *volatile _gyroError = nullptr;
+    volatile bool _gyroOff = false, _resync = false;
+    bool _needZero = false; // the gyro has not answered since it was turned on
+    float _offFor = 0;      // s that a flagged gyro has held the heading far off
+    float _askedTime = 0;   // s the move would take with no error to make up
+    void checkGyro();
+    void gyroFailed(const char *why);
+    bool farOff() const;
     uint32_t _launchCount[2] = {0, 0};
     bool _moved[2] = {false, false}, _correcting[2] = {false, false};
     float _trackSpeed = 0;

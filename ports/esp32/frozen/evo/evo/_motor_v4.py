@@ -502,6 +502,10 @@ class EvoMotorPair:
         self._angle = angle - h / self._mm_per_deg
         self._group.forget_heading()
 
+    def gyro_error(self):
+        """What was wrong with the gyro in the latest move, or None. Nothing is raised."""
+        return None if self._group is None else self._group.gyro_error()
+
     def use_gyro(self, gyro):
         """use_gyro(imu) sets the gyro and turns it on; use_gyro(False) and (True) switch it.
         Stops the robot. Keep it still, with the gyro flat and its top up."""
@@ -529,7 +533,10 @@ class EvoMotorPair:
                 except OSError:
                     pass  # the controller stops the move if this goes on
 
-        feed()
+        try:
+            feed()
+        except Exception:
+            pass  # gyro_error() tells
         self._gyro_timer = Timer(2)
         self._gyro_timer.init(period=10, mode=Timer.PERIODIC, callback=feed)
         group.use_gyro(True)

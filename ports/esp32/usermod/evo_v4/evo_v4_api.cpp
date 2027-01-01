@@ -192,6 +192,7 @@ bool evo_v4_stalled(evo_v4_group_t *g) { return g->group.stalled(); }
 const char *evo_v4_error(evo_v4_group_t *g) { return g->group.error(); }
 bool evo_v4_use_gyro(evo_v4_group_t *g, bool on) { return g->group.useGyro(on ? &heading : nullptr); }
 void evo_v4_forget_heading(evo_v4_group_t *g) { g->group.forgetHeading(); }
+const char *evo_v4_gyro_error(evo_v4_group_t *g) { return g->group.gyroError(); }
 void evo_v4_feed_heading(double degrees) { heading.feed(degrees); }
 
 } // extern "C"
