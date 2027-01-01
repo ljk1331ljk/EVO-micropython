@@ -488,10 +488,11 @@ bool EvoMotionGroup::useGyro(EvoHeading *gyro)
     if (!position(wheelsC, wheelsH))
         return fail(NoAnswer);
     _shift += h - wheelsH;
-    _gyroError = nullptr;
-    if (_wrong)
+    // The heading asked for means nothing if this gyro could not be right.
+    if (_gyroError == WrongGyro)
         _aimed = false;
-    _gyroOff = _resync = _wrong = false;
+    _gyroError = nullptr;
+    _gyroOff = _resync = false;
     // A gyro that does not answer yet is lined up when it does.
     double degrees = 0;
     uint32_t us;
@@ -514,7 +515,7 @@ void EvoMotionGroup::checkGyro()
     double degrees;
     uint32_t us;
     const bool answers = _gyro->latestHeading(degrees, us) && micros() - us < 200000;
-    const char *why = _wrong ? WrongGyro : !answers ? NoGyro : nullptr;
+    const char *why = !answers ? NoGyro : nullptr;
     if (!why && _needZero)
     {
         double c, h;
@@ -527,19 +528,22 @@ void EvoMotionGroup::checkGyro()
         _resync = true;
     _gyroError = why;
     _gyroOff = why != nullptr;
+    _offFor = 0;
 }
 
-// The wheels finish the move.
+// Without readings the wheels finish the move. A gyro that disagrees is still
+// followed, so that the robot makes up for a large error.
 void EvoMotionGroup::gyroFailed(const char *why)
 {
     _gyroError = why;
-    _gyroOff = true;
-    if (why != WrongGyro)
-        return;
-    // Undo what it pulled the heading by. The heading asked for was in its terms.
-    _wrong = true;
-    _shift = _slowShift;
-    _aimed = _turning = false;
+    if (why == NoGyro)
+        _gyroOff = true;
+}
+
+// A flagged gyro still puts the heading more than 10 degrees from the target.
+bool EvoMotionGroup::farOff() const
+{
+    return _gyroError == WrongGyro && fabs(_targetH - _nowH) > 10 * _sideMax;
 }
 
 // Returns why the gyro cannot be used, or nullptr.
@@ -704,6 +708,12 @@ void EvoMotionGroup::beginMove()
     }
     _targetC = _refC + _kc * distance;
     _targetH = _refH + _kh * distance;
+    if (r.seconds <= 0)
+    {
+        const float asked = fmaxf(fabsf(r.c), fabsf(_gyro && r.absoluteTurn ? 0 : r.h));
+        _askedTime = EvoSCurve::overDistance(fmaxf(asked, 1), fminf(r.limits.speed, fastest()), r.limits.accel,
+                                             r.limits.decel).total();
+    }
     if (distance < 0.3f)
         return finish(true, "", r.then);
     _norm = _kc * _kc + _kh * _kh;
@@ -780,6 +790,13 @@ void EvoMotionGroup::run(uint32_t us, float dt, int32_t (&out)[2])
         _quiet = 0;
         _state = End;
     }
+    else if (!timed && _gyroError == WrongGyro)
+    {
+        // Longer to make up for the error, then go on with the program. The
+        // error itself may be wrong, so it does not set the time limit.
+        if (t > fminf(_curve.total(), _askedTime) + 3)
+            finish(true, "", BRAKE);
+    }
     else if (!timed && t > _curve.total() + 1)
         finish(false, "did not get there in time", BRAKE);
 }
@@ -854,8 +871,18 @@ void EvoMotionGroup::holdStep(float dt, int32_t (&out)[2])
             goal = goal < 0 ? -5 : 5;
         out[w] = _wheels[w].control(profile, goal, 0, dt, _trackSpeed ? MaxPower : HoldPower);
     }
+    // Holding on to a heading that stays far off would spin the robot for ever.
+    _offFor = farOff() ? _offFor + dt : 0;
+    if (_offFor > 1.5f)
+    {
+        if (_landing)
+            return finish(true, "", BRAKE);
+        _duty = EVO_DUTY_BRAKE;
+        _state = Release;
+        return;
+    }
     if (_landing && ((!_correcting[0] && !_correcting[1] && _quiet >= (_gyro && !_gyroOff ? 8 : 2)) || _lastUs - _landUs > 500000))
-        finish(true, "", HOLD);
+        finish(true, "", farOff() ? BRAKE : HOLD);
 }
 
 void EvoMotionGroup::tick(const int32_t (&counts)[6], int32_t (&duties)[6])

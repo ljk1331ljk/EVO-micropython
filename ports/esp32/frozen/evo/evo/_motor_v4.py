@@ -503,8 +503,7 @@ class EvoMotorPair:
         self._group.forget_heading()
 
     def gyro_error(self):
-        """Why the gyro was not used for the latest move, or None. The wheels finish
-        such a move, and nothing is raised."""
+        """What was wrong with the gyro in the latest move, or None. Nothing is raised."""
         return None if self._group is None else self._group.gyro_error()
 
     def use_gyro(self, gyro):
