@@ -10,7 +10,6 @@ namespace
     // wheel, 124 mm robot.
     constexpr float SpeedP = 20, SpeedI = 100;                // power per rpm, per rpm*s
     constexpr float AlongP = 6;                               // 1/s, along the path
-    constexpr float SideP = 28, SideI = 200, SideD = 0.08f;   // 1/s, 1/s^2, s, keeps the wheels in step
     constexpr float HoldP = 10;                               // 1/s
     constexpr float LaunchSpeed = 60;                         // mm/s, joins the profile here
     constexpr float RunOn = 0.04f;                            // s, travel after braking starts
@@ -145,6 +144,17 @@ void EvoMotionGroup::setRobot(float diameter, float spacing, float trim)
     _sideMax = spacing / 2 * DEG_TO_RAD;
     _scale[0] = 1 + trim / 2;
     _scale[1] = 1 - trim / 2;
+}
+
+void EvoMotionGroup::setPid(float kp, float ki, float kd)
+{
+    // The control task must not see half of a change.
+    const bool locked = EvoMotionEngine::lock();
+    _kp = kp;
+    _ki = ki;
+    _kd = kd;
+    if (locked)
+        EvoMotionEngine::unlock();
 }
 
 bool EvoMotionGroup::fail(const char *reason)
@@ -598,7 +608,7 @@ float EvoMotionGroup::side(float error, float dt)
     _sideRate += dt / (0.03f + dt) * ((error - _sideLast) / dt - _sideRate);
     _sideLast = error;
     _sideSum = constrain(_sideSum + dt * error, -_sideMax, _sideMax);
-    return SideP * error + SideI * _sideSum + SideP * SideD * _sideRate;
+    return _kp * error + _ki * _sideSum + _kd * _sideRate;
 }
 
 // The wheels are still: work out the path.

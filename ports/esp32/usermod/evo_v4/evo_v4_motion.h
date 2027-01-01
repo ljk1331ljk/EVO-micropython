@@ -75,6 +75,8 @@ public:
 
     /** Spacing is only used with two wheels. Call while idle: it scales the measured travel. */
     void setRobot(float diameter, float spacing, float trim);
+    /** The PID that keeps two wheels in step: 1/s, 1/s^2 and no unit. May be changed during a move. */
+    void setPid(float kp, float ki, float kd);
     bool begin();
     bool ready() const {
         return _ready;
@@ -169,6 +171,7 @@ private:
     Limits _slewC {}, _slewH {};
     EvoSCurve _curve;
     float _sideMax = 1; // mm*s, one degree of heading for a second
+    float _kp = 28, _ki = 200, _kd = 2.24f; // EvoMotorPair sets its own, see _motor_v4.py
     // With a gyro, moves steer to _aimH, the heading (as h) asked for so far, not
     // to where the last move ended, so that errors do not add up.
     double _aimH = 0;

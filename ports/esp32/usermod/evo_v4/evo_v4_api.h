@@ -44,6 +44,7 @@ void evo_v4_free(int id);
 
 void evo_v4_set_robot(evo_v4_group_t *g, float diameter, float spacing, float trim);
 void evo_v4_set_profile(evo_v4_group_t *g, float offset, float per_rpm, float per_accel);
+void evo_v4_set_pid(evo_v4_group_t *g, float kp, float ki, float kd);
 bool evo_v4_begin(evo_v4_group_t *g);
 bool evo_v4_move(evo_v4_group_t *g, float c, float h, evo_v4_limits_t limits, int then);
 bool evo_v4_move_to(evo_v4_group_t *g, double c, evo_v4_limits_t limits, int then);
