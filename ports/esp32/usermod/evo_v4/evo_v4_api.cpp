@@ -160,6 +160,8 @@ void evo_v4_set_profile(evo_v4_group_t *g, float offset, float per_rpm, float pe
     g->group.customProfile = true;
 }
 
+void evo_v4_set_pid(evo_v4_group_t *g, float kp, float ki, float kd) { g->group.setPid(kp, ki, kd); }
+
 bool evo_v4_begin(evo_v4_group_t *g) { return g->group.ready() || g->group.begin(); }
 bool evo_v4_move(evo_v4_group_t *g, float c, float h, evo_v4_limits_t l, int then) { return g->group.move(c, h, limits(l), stop(then), false); }
 bool evo_v4_move_to(evo_v4_group_t *g, double c, evo_v4_limits_t l, int then) { return g->group.moveTo(c, limits(l), stop(then), false); }

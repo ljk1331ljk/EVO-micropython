@@ -18,6 +18,9 @@ from .tools import wait as _wait
 # A single motor is controlled as if it drove a 64 mm wheel, which is what the gains were tuned on.
 _WHEEL = 64
 
+# EvoMotorPair's PID that keeps the wheels in step (kp, ki, kd).
+_SYNC_PID = (28.0, 200.0, 2.24)
+
 
 def _finish(group, claim, wait, result=None):
     """Waits for a move, or returns it to be awaited. Ctrl-C stops the motors."""
@@ -293,6 +296,7 @@ class EvoMotorPair:
         self._group = None
         self._plain = None  # used by moveDegrees() and moveTime() without set_robot()
         self._wheel = _WHEEL
+        self._pid = _SYNC_PID
         self._distance = 0.0
         self._angle = 0.0
         self._then = Stop.BRAKE  # what moveDegrees() and moveTime() do at the end
@@ -322,12 +326,27 @@ class EvoMotorPair:
         if left._profile is not None:
             self._group.set_profile(*left._profile)
         self._group.set_robot(wheel_diameter / left._gear, axle_track, trim)
+        self._group.set_pid(*self._pid)
         self._group.begin()
         self._wheel = wheel_diameter / left._gear
         self._track = float(axle_track)
         self._mm_per_deg = math.radians(axle_track / 2)
         if self._turn_speed is None:
             self.settings(self._speed, self._accel)
+
+    def setSyncPID(self, kp, ki, kd):
+        """Overwrites the PID gains that keep the wheels in step, also during a move."""
+        pid = (float(kp), float(ki), float(kd))
+        if not all(0 <= gain <= 10000 for gain in pid):
+            raise ValueError("PID gains must be 0 to 10000")
+        self._pid = pid
+        for group in (self._group, self._plain):
+            if group is not None:
+                group.set_pid(*pid)
+
+    def getSyncPID(self):
+        """(kp, ki, kd)."""
+        return self._pid
 
     def _claim(self):
         return _async.Claim((self.left_motor.port, self.right_motor.port))
@@ -562,6 +581,7 @@ class EvoMotorPair:
                 if left._profile is not None:
                     plain.set_profile(*left._profile)
                 plain.set_robot(_WHEEL, _WHEEL, 0)
+                plain.set_pid(*self._pid)
                 plain.begin()
                 self._plain = plain
             group = self._plain

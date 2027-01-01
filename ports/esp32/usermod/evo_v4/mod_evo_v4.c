@@ -84,6 +84,12 @@ static mp_obj_t group_set_profile(size_t n_args, const mp_obj_t *args) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(group_set_profile_obj, 4, 4, group_set_profile);
 
+static mp_obj_t group_set_pid(size_t n_args, const mp_obj_t *args) {
+    evo_v4_set_pid(get(args[0]), mp_obj_get_float(args[1]), mp_obj_get_float(args[2]), mp_obj_get_float(args[3]));
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(group_set_pid_obj, 4, 4, group_set_pid);
+
 static mp_obj_t group_begin(mp_obj_t self_in) {
     evo_v4_group_t *g = get(self_in);
     check(g, evo_v4_begin(g));
@@ -220,6 +226,7 @@ static const mp_rom_map_elem_t group_locals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_close), MP_ROM_PTR(&group_close_obj) },
     { MP_ROM_QSTR(MP_QSTR_set_robot), MP_ROM_PTR(&group_set_robot_obj) },
     { MP_ROM_QSTR(MP_QSTR_set_profile), MP_ROM_PTR(&group_set_profile_obj) },
+    { MP_ROM_QSTR(MP_QSTR_set_pid), MP_ROM_PTR(&group_set_pid_obj) },
     { MP_ROM_QSTR(MP_QSTR_begin), MP_ROM_PTR(&group_begin_obj) },
     { MP_ROM_QSTR(MP_QSTR_move), MP_ROM_PTR(&group_move_obj) },
     { MP_ROM_QSTR(MP_QSTR_move_to), MP_ROM_PTR(&group_move_to_obj) },
